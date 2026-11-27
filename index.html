@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Group Tracker</title>
 <meta name="theme-color" content="#25301b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -161,6 +161,26 @@ details ul{margin:8px 0 0; padding-left:20px; display:grid; gap:6px; font-size:1
 .thumb button.add{left:3px; right:auto; top:auto; bottom:3px; width:auto; padding:0 10px; border-radius:14px; background:var(--shot); color:var(--shot-ink); font-weight:700; font-size:13px}
 .thumb button.add+.n{display:none}
 .review-sub{margin:14px 0 0; font-family:var(--font-stencil); font-weight:700; font-size:15px; letter-spacing:.02em}
+.sync{position:absolute; inset:0; pointer-events:none; z-index:4; transition:opacity .6s}
+.sync.out{opacity:0}
+.sync .grid{position:absolute; inset:0; background:repeating-linear-gradient(0deg,rgba(31,210,216,.2) 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,rgba(31,210,216,.2) 0 1px,transparent 1px 28px)}
+.sync .line{position:absolute; left:0; right:0; top:6%; height:3px; background:#1fd2d8; box-shadow:0 0 14px 4px rgba(31,210,216,.8); animation:sweep 1.2s ease-in-out infinite alternate}
+.sync .br{position:absolute; width:36px; height:36px; border:3px solid #1fd2d8; transition:all .5s}
+.sync .br.a{left:12%; top:12%; border-right:0; border-bottom:0}
+.sync .br.b{right:12%; top:12%; border-left:0; border-bottom:0}
+.sync .br.c{left:12%; bottom:12%; border-right:0; border-top:0}
+.sync .br.d{right:12%; bottom:12%; border-left:0; border-top:0}
+.sync.ok .br{border-color:#7dff9a}
+.sync.ok .br.a{left:5%; top:5%} .sync.ok .br.b{right:5%; top:5%} .sync.ok .br.c{left:5%; bottom:5%} .sync.ok .br.d{right:5%; bottom:5%}
+.sync.ok .line{opacity:0}
+.sync.bad .br{border-color:#ff6b6b}
+.sync .ret{position:absolute; left:50%; top:50%; width:72px; height:72px; margin:-36px 0 0 -36px; border:2px solid #1fd2d8; border-radius:50%; animation:blink 1s ease-in-out infinite}
+.sync .lbl{position:absolute; left:0; right:0; bottom:10px; text-align:center; font:700 13px var(--font-body); color:#fff; letter-spacing:.04em; text-shadow:0 1px 3px #000,0 0 6px #000}
+@keyframes sweep{from{top:6%}to{top:92%}}
+@media (prefers-reduced-motion: reduce){.sync .line{animation:none; top:50%} .sync .ret{animation:none}}
+#lvstage{touch-action:none}
+html{touch-action:manipulation}
+.shot.bull b{width:56px; height:56px; left:-28px; top:-28px; border-color:#fff; animation-duration:.9s}
 .stage video{display:block; background:#000}
 .stage video.full{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
 .stage video.pip{position:absolute; right:8px; bottom:8px; width:34%; border-radius:10px; border:2px solid #fff; box-shadow:0 2px 10px rgba(0,0,0,.5); z-index:3; pointer-events:none}
@@ -210,7 +230,7 @@ input[type=range]{width:100%; accent-color:var(--accent)}
       </div>
       <div class="empty" id="empty" hidden>
         <h2>Photograph your target</h2>
-        <p>Take a straight-on photo, then tap the center and each hole.</p>
+        <p>Take a straight-on photo with your phone&rsquo;s own camera, then scan or tap each hole.</p>
         <div class="row" style="justify-content:center">
           <button class="btn primary" id="e-cam">Take photo</button>
           <button class="btn" id="e-file">Upload</button>
@@ -244,6 +264,11 @@ input[type=range]{width:100%; accent-color:var(--accent)}
       <div class="row">
         <button class="btn grow" id="lv-lock" disabled>Lock target</button>
         <button class="btn primary grow" id="lv-track" disabled>Start tracking</button>
+      </div>
+      <div class="card" id="lv-zoomcard" hidden>
+        <label for="lv-zoom" class="hint" style="display:block;margin-bottom:6px">Zoom: <span id="lv-zoom-val">1.0</span>x <span id="lv-zoom-kind"></span></label>
+        <input type="range" id="lv-zoom" min="1" max="4" step="0.1" value="1">
+        <p class="hint" id="lv-zoom-lock" style="margin-top:8px" hidden>Zoom is fixed while the target is locked. Tap Clear to change it.</p>
       </div>
       <div class="card">
         <label for="lv-thr" class="hint" style="display:block;margin-bottom:6px">Sensitivity: <span id="lv-thr-val">35</span> (higher means fewer false hits)</label>
@@ -687,6 +712,11 @@ function sfx(n,k){
     case 'full':tone(880,0.55,'sine',0.11);tone(1320,0.65,'sine',0.055,0.02);break;
     case 'error':tone(130,0.24,'sawtooth',0.07);break;
     case 'lock':burst(0.03,0.18,0,2000);tone(300,0.07,'square',0.05);break;
+    case 'bull':burst(0.45,0.22,0,3000);tone(196,0.14,'sawtooth',0.08,0,90);[523,659,784,1047,1319].forEach(function(f,i){tone(f,0.16,'square',0.06,0.05+i*0.07)});tone(1568,0.55,'triangle',0.08,0.42);break;
+    case 'xring':sfx('bull');tone(2093,0.7,'sine',0.06,0.45);burst(0.7,0.18,0.4,5000);break;
+    case 'sync':[400,520,640,760].forEach(function(f,i){tone(f,0.07,'sine',0.06,i*0.3)});break;
+    case 'synced':tone(660,0.1,'sine',0.1);tone(990,0.28,'sine',0.1,0.09);break;
+    case 'syncfail':tone(200,0.18,'square',0.05);tone(140,0.26,'square',0.05,0.16);break;
   }
 }
 
@@ -735,6 +765,48 @@ function detectTexture(im){
   return res;
 }
 var TEX_THR=9;
+
+/* ---------- bull's-eye ---------- */
+function detectBull(src,sw,sh){
+  var W=Math.min(200,sw),H=Math.max(20,Math.round(sh*W/sw)),c=document.createElement('canvas');c.width=W;c.height=H;
+  var cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(src,0,0,W,H);
+  var d=cx.getImageData(0,0,W,H).data,n=W*H,m=new Uint8Array(n),i,j,r,g,b;
+  for(i=0,j=0;i<n;i++,j+=4){r=d[j];g=d[j+1];b=d[j+2];m[i]=(r>130&&r>g*1.8&&r>b*1.8)?1:0}
+  var seen=new Uint8Array(n),best=null,st=[],p,x,y,a,x0,x1,y0,y1;
+  for(i=0;i<n;i++){
+    if(!m[i]||seen[i])continue;
+    a=0;x0=W;x1=0;y0=H;y1=0;st.length=0;st.push(i);seen[i]=1;
+    while(st.length){
+      p=st.pop();x=p%W;y=(p-x)/W;a++;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(x>0&&m[p-1]&&!seen[p-1]){seen[p-1]=1;st.push(p-1)}
+      if(x<W-1&&m[p+1]&&!seen[p+1]){seen[p+1]=1;st.push(p+1)}
+      if(y>0&&m[p-W]&&!seen[p-W]){seen[p-W]=1;st.push(p-W)}
+      if(y<H-1&&m[p+W]&&!seen[p+W]){seen[p+W]=1;st.push(p+W)}
+    }
+    if(!best||a>best.a)best={a:a,x0:x0,x1:x1,y0:y0,y1:y1};
+  }
+  if(!best||best.a<n*0.004)return null;
+  return {cx:(best.x0+best.x1+1)/2/W,cy:(best.y0+best.y1+1)/2/H,rx:(best.x1-best.x0+1)/2/W,ry:(best.y1-best.y0+1)/2/H};
+}
+function bullLevel(p,bull){
+  if(!bull)return 0;
+  var nx=(p[0]-bull.cx)/bull.rx,ny=(p[1]-bull.cy)/bull.ry,d=nx*nx+ny*ny;
+  return d<=0.2?2:d<=1?1:0;
+}
+function currentBull(){
+  if(S.mode==='drawn')return {cx:0.5,cy:0.5,rx:0.1,ry:0.096};
+  if(S.img&&S._el&&S._elSrc===S.img){
+    if(S._bullSrc!==S.img){try{S._bull=detectBull(S._el,S._el.naturalWidth,S._el.naturalHeight)}catch(e){S._bull=null}S._bullSrc=S.img}
+    return S._bull;
+  }
+  return null;
+}
+function markSound(p,n,bull){
+  var lv=bullLevel(p,bull===undefined?currentBull():bull);
+  if(lv){sfx(lv===2?'xring':'bull');toast(lv===2?'X ring! Dead center.':'Bull’s-eye!');return lv}
+  sfx('mark',n);return 0;
+}
 
 /* ---------- scan, zoom review, double-check ---------- */
 var scanBusy=false,verifyMsg=null;
@@ -853,7 +925,10 @@ function scanPhoto(){
       if(!found.length&&!maybe.length){sfx('error');toast('No holes found. Tap them yourself, or retake the photo.');renderTarget();return}
       S.shots=found.map(function(f){return [f.x,f.y]});S.maybe=maybe;S.example=false;S.pick=null;S.sel=-1;S.tool='shot';
       sfx('found');
-      var msg=found.length+' hole'+(found.length===1?'':'s')+' found.';
+      var bl=currentBull(),bh=0,bn=0;
+      S.shots.forEach(function(q){var l=bullLevel(q,bl);if(l){bn++;if(l>bh)bh=l}});
+      if(bh)setTimeout(function(){sfx(bh===2?'xring':'bull')},500);
+      var msg=found.length+' hole'+(found.length===1?'':'s')+' found.'+(bn?' '+bn+' in the bull\u2019s-eye.':'');
       if(maybe.length)msg+=' Second scan: '+maybe.length+' possible. Tap each dashed ring to add it.';
       toast(msg);
       renderTarget();
@@ -900,7 +975,7 @@ function renderReview(){
       tile(p,String(i+1),function(){S.shots.splice(i,1);verifyMsg=null;sfx('remove');renderTarget()},null,grid);
     });
     if(mgrid)S.maybe.forEach(function(p,i){
-      tile(p,'?',function(){S.maybe.splice(i,1);sfx('remove');renderTarget()},function(){var m=S.maybe.splice(i,1)[0];S.shots.push(m);sfx('mark',S.shots.length);renderTarget()},mgrid,'mb');
+      tile(p,'?',function(){S.maybe.splice(i,1);sfx('remove');renderTarget()},function(){var m=S.maybe.splice(i,1)[0];S.shots.push(m);markSound(m,S.shots.length);renderTarget()},mgrid,'mb');
     });
   });
 }
@@ -967,7 +1042,7 @@ function claudeCheck(){
 /* ---------- live tracking ---------- */
 var LV_DEFAULT='Start your camera, or record a short clip with your phone camera app and load it.';
 var LV_BLOCK='This view blocked the camera, so live tracking cannot run here. Record a clip with your phone camera app and tap Use video clip instead.';
-var L={src:null,stream:null,clipUrl:null,ref:null,refImg:null,aspect:4/3,w:160,h:120,locked:false,tracking:false,timer:null,shots:[],cand:[],thr:35,msg:LV_DEFAULT,cv:null,ctx:null,camTimer:null};
+var L={src:null,stream:null,clipUrl:null,ref:null,refImg:null,aspect:4/3,w:400,h:300,dz:1,hw:null,track:null,res:'',locked:false,tracking:false,timer:null,shots:[],cand:[],thr:35,msg:LV_DEFAULT,cv:null,ctx:null,camTimer:null};
 function lvVideo(){return $('#lvvideo')}
 function lvStopMedia(){
   clearInterval(L.timer);L.timer=null;L.tracking=false;clearTimeout(L.camTimer);
@@ -978,7 +1053,8 @@ function lvStopMedia(){
   L.src=null;
 }
 function lvReset(){
-  lvStopMedia();L.ref=null;L.refImg=null;L.locked=false;L.shots=[];L.cand=[];L.msg=LV_DEFAULT;
+  lvStopMedia();L.ref=null;L.refImg=null;L.locked=false;L.shots=[];L.cand=[];L.msg=LV_DEFAULT;L.dz=1;L.hw=null;L.track=null;L.res='';L.bull=null;L.syncing=false;
+  var zs=$('#lv-zoom');if(zs){zs.min=1;zs.max=4;zs.step=0.1;zs.value=1}
 }
 function lvMeta(){
   var v=lvVideo();
@@ -986,6 +1062,8 @@ function lvMeta(){
   L.aspect=v.videoWidth/v.videoHeight;L.h=Math.max(1,Math.round(L.w/L.aspect));
   if(!L.cv){L.cv=document.createElement('canvas');L.ctx=L.cv.getContext('2d',{willReadFrequently:true})}
   L.cv.width=L.w;L.cv.height=L.h;
+  L.res=v.videoWidth+' x '+v.videoHeight;
+  if(L.src==='cam'&&!L.locked&&!L.tracking)L.msg='Camera on at '+L.res+'. Aim at the target, set your zoom, hold steady, then lock it.';
   renderLive();
 }
 function lvCam(){
@@ -994,12 +1072,18 @@ function lvCam(){
   if(!md||!md.getUserMedia){L.msg=LV_BLOCK;renderLive();return}
   L.msg='Asking for the camera…';renderLive();
   L.camTimer=setTimeout(function(){if(!L.stream){L.msg=LV_BLOCK;renderLive()}},6000);
-  md.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false}).then(function(st){
+  md.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:30}},audio:false}).then(function(st){
     clearTimeout(L.camTimer);
     L.stream=st;L.src='cam';
     var v=lvVideo();v.srcObject=st;v.muted=true;
     var p=v.play();if(p&&p.catch)p.catch(function(){});
-    L.msg='Camera on. Aim at the target, hold steady, then lock it.';renderLive();
+    try{
+      var tr=st.getVideoTracks()[0],caps=tr.getCapabilities?tr.getCapabilities():{};
+      L.track=tr;
+      if(caps.zoom&&isFinite(caps.zoom.max)&&caps.zoom.max>caps.zoom.min)L.hw={min:caps.zoom.min,max:Math.min(caps.zoom.max,10),step:caps.zoom.step||0.1};
+      if(caps.focusMode&&caps.focusMode.indexOf('continuous')>=0)tr.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){});
+    }catch(e){}
+    L.msg='Camera on. Aim at the target, set your zoom, hold steady, then lock it.';renderLive();
   }).catch(function(){clearTimeout(L.camTimer);L.msg=LV_BLOCK;renderLive()});
 }
 function lvClip(f){
@@ -1011,32 +1095,48 @@ function lvClip(f){
   renderLive();
 }
 function lvGrab(){
-  var v=lvVideo();L.ctx.drawImage(v,0,0,L.w,L.h);
+  var v=lvVideo(),vw=v.videoWidth,vh=v.videoHeight,z=L.dz||1,sw=vw/z,sh=vh/z;L.ctx.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,L.w,L.h);
   var d=L.ctx.getImageData(0,0,L.w,L.h).data,g=new Float32Array(L.w*L.h);
   for(var i=0,j=0;i<g.length;i++,j+=4)g[i]=d[j]*0.3+d[j+1]*0.59+d[j+2]*0.11;
   return g;
 }
 function lvLock(){
   var v=lvVideo();
-  if(!L.src||!v.videoWidth||v.readyState<2||!L.ctx){L.msg='The video is not ready yet. Wait a moment and try again.';renderLive();return}
+  if(!L.src||!v.videoWidth||v.readyState<2||!L.ctx||L.syncing){L.msg='The video is not ready yet. Wait a moment and try again.';renderLive();return}
   clearInterval(L.timer);L.timer=null;L.tracking=false;
   if(L.src==='clip')v.pause();
-  var acc=null,k=0,N=5;
+  L.syncing=true;
+  var stage=$('#lvstage'),old=stage.querySelector('.sync');if(old)stage.removeChild(old);
+  var ov=el('div','sync');
+  ['grid','line','br a','br b','br c','br d','ret'].forEach(function(c){ov.appendChild(el('div',c))});
+  var lbl=el('div','lbl','Syncing target… 0%');ov.appendChild(lbl);stage.appendChild(ov);
+  sfx('sync');L.msg='Syncing target. Keep the phone still.';renderLive();
+  var N=8,k=0,prev=null,diffSum=0,frames=[];
+  function endOverlay(delay){setTimeout(function(){ov.classList.add('out');setTimeout(function(){if(ov.parentNode)ov.parentNode.removeChild(ov)},700)},delay)}
   function step(){
-    var g=lvGrab(),i;
-    if(!acc)acc=new Float32Array(g.length);
-    for(i=0;i<g.length;i++)acc[i]+=g[i];
-    k++;
-    if(k<N){setTimeout(step,100);return}
-    for(i=0;i<acc.length;i++)acc[i]/=N;
+    var g=lvGrab(),i,cnt=0,ds=0;
+    if(prev){for(i=0;i<g.length;i+=7){ds+=Math.abs(g[i]-prev[i]);cnt++}diffSum+=ds/cnt}
+    prev=g;frames.push(g);k++;
+    lbl.textContent='Syncing target… '+Math.round(k/N*100)+'%';
+    if(k<N){setTimeout(step,150);return}
+    L.syncing=false;
+    if(diffSum/(N-1)>6){
+      ov.classList.add('bad');lbl.textContent='Too much movement. Hold steady.';sfx('syncfail');
+      L.msg='The camera moved while syncing. Brace the phone and try again.';renderLive();endOverlay(1100);return;
+    }
+    var acc=new Float32Array(frames[0].length),f;
+    for(f=0;f<frames.length;f++)for(i=0;i<acc.length;i++)acc[i]+=frames[f][i];
+    for(i=0;i<acc.length;i++)acc[i]/=frames.length;
     L.ref=acc;
     var c=document.createElement('canvas'),s=Math.min(1,1280/v.videoWidth);
     c.width=Math.round(v.videoWidth*s);c.height=Math.round(v.videoHeight*s);
-    c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    var zz=L.dz||1,zw=v.videoWidth/zz,zh=v.videoHeight/zz;c.getContext('2d').drawImage(v,(v.videoWidth-zw)/2,(v.videoHeight-zh)/2,zw,zh,0,0,c.width,c.height);
     L.refImg=c.toDataURL('image/jpeg',0.85);
-    L.locked=true;L.shots=[];L.cand=[];sfx('lock');
-    L.msg='Target locked. Tap Start tracking, then shoot. Keep the camera still.';
-    renderLive();
+    try{L.bull=detectBull(c,c.width,c.height)}catch(e){L.bull=null}
+    L.locked=true;L.shots=[];L.cand=[];
+    ov.classList.add('ok');lbl.textContent='Target synced';sfx('synced');
+    L.msg='Target synced. Tap Start tracking, then shoot. Keep the camera still.';
+    renderLive();endOverlay(900);
   }
   step();
 }
@@ -1065,21 +1165,21 @@ function lvTick(){
   var mean=sum/n,mask=new Uint8Array(n),changed=0;
   for(i=0;i<n;i++){if(Math.abs(cur[i]-ref[i]-mean)>L.thr){mask[i]=1;changed++}}
   if(changed>n*0.06){L.cand=[];lvSay('Scene is moving. Hold the camera steady.');return}
-  var blobs=lvBlobs(mask),next=[];
+  var blobs=lvBlobs(mask),next=[],LS=L.w/160;
   blobs.forEach(function(b){
-    if(b.a<4||b.a>150)return;
+    if(b.a<4*LS*LS||b.a>150*LS*LS)return;
     var hit=null,j;
-    for(j=0;j<L.cand.length;j++){if(Math.hypot(L.cand[j].x-b.x,L.cand[j].y-b.y)<3){hit=L.cand[j];break}}
+    for(j=0;j<L.cand.length;j++){if(Math.hypot(L.cand[j].x-b.x,L.cand[j].y-b.y)<3*LS){hit=L.cand[j];break}}
     var cnt=hit?hit.n+1:1;
     next.push({x:b.x,y:b.y,n:cnt});
     if(cnt>=4){
-      var known=L.shots.some(function(s){return Math.hypot(s[0]*L.w-b.x,s[1]*L.h-b.y)<6});
+      var known=L.shots.some(function(s){return Math.hypot(s[0]*L.w-b.x,s[1]*L.h-b.y)<6*LS});
       if(!known){
-        L.shots.push([b.x/L.w,b.y/L.h]);sfx('mark',L.shots.length);
+        L.shots.push([b.x/L.w,b.y/L.h]);markSound([b.x/L.w,b.y/L.h],L.shots.length,L.bull||null);
         var yy,xx;
-        for(yy=Math.max(0,Math.floor(b.y-7));yy<=Math.min(L.h-1,Math.ceil(b.y+7));yy++){
-          for(xx=Math.max(0,Math.floor(b.x-7));xx<=Math.min(L.w-1,Math.ceil(b.x+7));xx++){
-            if(Math.hypot(xx-b.x,yy-b.y)<=7)ref[yy*L.w+xx]=cur[yy*L.w+xx];
+        for(yy=Math.max(0,Math.floor(b.y-7*LS));yy<=Math.min(L.h-1,Math.ceil(b.y+7*LS));yy++){
+          for(xx=Math.max(0,Math.floor(b.x-7*LS));xx<=Math.min(L.w-1,Math.ceil(b.x+7*LS));xx++){
+            if(Math.hypot(xx-b.x,yy-b.y)<=7*LS)ref[yy*L.w+xx]=cur[yy*L.w+xx];
           }
         }
         L.msg='Shot '+L.shots.length+' detected.';
@@ -1120,9 +1220,19 @@ function renderLive(){
   stage.style.aspectRatio=String(L.aspect);
   stage.style.width='min(100%,'+(62*L.aspect).toFixed(2)+'vh)';stage.style.margin='0 auto';
   var kids=Array.prototype.slice.call(stage.children);
-  kids.forEach(function(k){if(k!==v)stage.removeChild(k)});
+  kids.forEach(function(k){if(k!==v&&!(k.classList&&k.classList.contains('sync')))stage.removeChild(k)});
   v.hidden=!L.src;
   v.className=(L.locked&&L.src)?'pip':'full';
+  v.style.transform=(L.src&&!L.locked&&L.dz>1)?'scale('+L.dz+')':'';
+  var zc=$('#lv-zoomcard'),zs=$('#lv-zoom');
+  zc.hidden=!L.src;
+  if(L.src){
+    if(L.hw){zs.min=L.hw.min;zs.max=L.hw.max;zs.step=L.hw.step}
+    else{zs.min=1;zs.max=4;zs.step=0.1}
+    zs.disabled=!!L.locked;
+    $('#lv-zoom-kind').textContent=L.hw?'(camera zoom)':'(digital zoom from the full frame)';
+    $('#lv-zoom-lock').hidden=!L.locked;
+  }
   v.controls=L.src==='clip'&&!L.locked;
   v.style.pointerEvents=v.controls?'auto':'none';
   if(L.refImg){var im=el('img');im.src=L.refImg;im.alt='';im.draggable=false;stage.insertBefore(im,v)}
@@ -1132,7 +1242,7 @@ function renderLive(){
     stage.appendChild(d);
   });
   $('#lv-msg').textContent=L.msg;
-  $('#lv-lock').disabled=!L.src;
+  $('#lv-lock').disabled=!L.src||!!L.syncing;
   $('#lv-lock').textContent=L.locked?'Re-lock target':'Lock target';
   $('#lv-track').disabled=!(L.locked&&L.src);
   $('#lv-track').textContent=L.tracking?'Pause tracking':'Start tracking';
@@ -1154,7 +1264,7 @@ function shrink(src,max,q,cb){
 function loadFile(f){
   if(!f)return;
   var url=URL.createObjectURL(f);
-  shrink(url,1400,0.82,function(data,asp){
+  shrink(url,2000,0.85,function(data,asp){
     URL.revokeObjectURL(url);
     if(!data){toast('Could not open that image.');return}
     S.mode='photo';S.img=data;S.aspect=asp;S.shots=[];S.maybe=[];S.center=[0.5,0.5];S.centerSet=false;S.tool='center';S.zoom=1;S.example=false;S.editingId=null;S.pick=null;
@@ -1224,7 +1334,7 @@ function init(){
     }
     if(best>=0){
       var mv=S.maybe.splice(best,1)[0];S.shots.push(mv);lastTap={t:now,i:S.shots.length-1};
-      sfx('mark',S.shots.length);S.pick=null;S.sel=-1;renderTarget();return;
+      markSound(mv,S.shots.length);S.pick=null;S.sel=-1;renderTarget();return;
     }
     best=-1;bd=1e9;
     for(j=0;j<S.shots.length;j++){
@@ -1241,7 +1351,7 @@ function init(){
       toast('Tap it again quickly to remove it');renderTarget();return;
     }
     S.shots.push([x,y]);lastTap={t:now,i:S.shots.length-1};S.sel=-1;S.pick=null;
-    sfx('mark',S.shots.length);
+    markSound([x,y],S.shots.length);
     renderTarget();
   });
   $('#undo').addEventListener('click',function(){if(S.shots.length){S.shots.pop();sfx('remove');renderTarget()}});
@@ -1260,6 +1370,25 @@ function init(){
   $('#lv-track').addEventListener('click',lvToggle);
   $('#lv-send').addEventListener('click',lvSend);
   $('#lv-reset').addEventListener('click',function(){lvReset();renderLive()});
+  function applyZoom(z){
+    if(L.locked||!L.src)return;
+    var zs=$('#lv-zoom'),lo=+zs.min,hi=+zs.max;
+    z=Math.max(lo,Math.min(hi,z));zs.value=z;
+    if(L.hw&&L.track){L.dz=1;L.track.applyConstraints({advanced:[{zoom:z}]}).catch(function(){})}
+    else L.dz=z;
+    $('#lv-zoom-val').textContent=z.toFixed(1);
+    var v=lvVideo();v.style.transform=(!L.hw&&L.dz>1)?'scale('+L.dz+')':'';
+  }
+  $('#lv-zoom').addEventListener('input',function(e){applyZoom(+e.target.value)});
+  (function(){
+    var st=$('#lvstage'),d0=0,z0=1;
+    function dist(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}
+    st.addEventListener('touchstart',function(e){if(e.touches.length===2){d0=dist(e.touches);z0=+$('#lv-zoom').value;e.preventDefault()}},{passive:false});
+    st.addEventListener('touchmove',function(e){if(e.touches.length===2&&d0>0){e.preventDefault();applyZoom(z0*dist(e.touches)/d0)}},{passive:false});
+    st.addEventListener('touchend',function(e){if(e.touches.length<2)d0=0});
+    ['gesturestart','gesturechange','gestureend'].forEach(function(n){st.addEventListener(n,function(e){e.preventDefault()})});
+  })();
+  document.addEventListener('gesturestart',function(e){e.preventDefault()});
   $('#lv-thr').addEventListener('input',function(e){L.thr=+e.target.value;$('#lv-thr-val').textContent=e.target.value});
   document.addEventListener('pointerdown',function(e){
     var t=e.target&&e.target.closest?e.target.closest('button,summary,.chip,[role=tab]'):null;
