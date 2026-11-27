@@ -47,15 +47,14 @@ html{background-color:var(--bg)}
 body{background:transparent}
 body{
   margin:0; color:var(--ink); font-family:var(--font-body); font-size:15px; line-height:1.5;
-  padding-block:0 40px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 40px; min-height:100vh; min-height:100lvh; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
 }
-body::after{content:""; position:fixed; inset:0; z-index:-1; background-image:url("camo.jpeg"),var(--camo); background-size:cover,320px 320px; background-position:center; background-color:var(--bg); pointer-events:none}
+body::after{content:""; position:fixed; left:0; right:0; top:-160px; height:calc(100vh + 320px); height:calc(100lvh + 320px); z-index:-1; background-image:url("camo.jpeg"),var(--camo); background-size:cover,320px 320px; background-position:center; background-color:var(--bg); pointer-events:none}
 @media (orientation:portrait){body::after{background-image:url("camo-p.jpeg"),var(--camo)}}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body::after{filter:brightness(.5) saturate(.9)}}
 :root[data-theme="dark"] body::after{filter:brightness(.5) saturate(.9)}
-body::before{content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); background:var(--hdr); z-index:10}
 .wrap{max-width:560px; margin:0 auto}
-header.top{position:fixed; top:env(safe-area-inset-top,0px); left:max(16px,env(safe-area-inset-left,0px)); right:max(16px,env(safe-area-inset-right,0px)); max-width:560px; margin:0 auto; z-index:6; background:var(--hdr); color:var(--hdr-ink); padding:14px 14px 14px; border-radius:0 0 28px 28px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.35)}
+header.top{position:relative; margin:max(8px,env(safe-area-inset-top,0px)) auto 14px; max-width:560px; background:var(--hdr); color:var(--hdr-ink); padding:14px; border-radius:28px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .titlerow{display:flex; justify-content:space-between; align-items:flex-start; gap:10px}
 .titlerow>div{min-width:0}
 .top .seg{background:rgba(255,255,255,.12)}
@@ -210,11 +209,6 @@ details ul{margin:8px 0 0; padding-left:20px; display:grid; gap:6px; font-size:1
 .gbar-t b{font-family:var(--font-display)}
 .win{background:linear-gradient(135deg,var(--surface),var(--surface2))}
 .chips{display:flex; gap:5px; flex-wrap:nowrap; justify-content:flex-end; flex:none}
-.radio .rtop{display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap}
-.radio .rtop b{font:700 22px var(--font-display); font-variant-numeric:tabular-nums}
-.radio .rname{color:var(--muted); font-size:13px}
-.rdial{position:relative; height:26px; margin-top:8px; border-radius:999px; background:repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px 22px),var(--surface2)}
-.rdial .needle{position:absolute; top:-3px; bottom:-3px; width:4px; margin-left:-2px; border-radius:2px; background:var(--accent); transition:left .35s}
 .sync .sil{position:absolute; left:50%; top:50%; width:30%; aspect-ratio:1; transform:translate(-50%,-50%); transition:left .8s cubic-bezier(.2,.8,.2,1),top .8s cubic-bezier(.2,.8,.2,1),width .8s cubic-bezier(.2,.8,.2,1); filter:drop-shadow(0 0 6px rgba(31,210,216,.9))}
 .sync .sil svg{width:100%; height:100%; display:block; overflow:visible}
 .sync .sil .rg{fill:none; stroke:#1fd2d8; stroke-width:2.2; vector-effect:non-scaling-stroke}
@@ -225,7 +219,6 @@ details ul{margin:8px 0 0; padding-left:20px; display:grid; gap:6px; font-size:1
 @keyframes silpulse{0%,100%{opacity:.55}50%{opacity:1}}
 @media (prefers-reduced-motion: reduce){.sync .sil{animation:none}}
 @media (min-width:700px){.wrap,header.top{max-width:720px}}
-#hdrspace{height:170px}
 .crop{position:fixed; inset:0; z-index:40; background:rgba(8,12,5,.96); display:flex; flex-direction:column; padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px)); color:#f6f0dc; touch-action:none}
 .crop .chead{margin:0 0 8px; font-size:14px; text-align:center}
 .crop .cwrap{flex:1; min-height:0; display:grid; place-items:center}
@@ -268,7 +261,7 @@ input[type=range]{width:100%; accent-color:var(--accent)}
   <header class="top">
     <div class="titlerow">
       <div><h1>Group Tracker</h1><p class="sub" id="subline">Holiday range edition</p></div>
-      <div class="chips"><button class="chip" id="radiochip" aria-pressed="false">Radio</button><button class="chip ico" id="radiotune" aria-pressed="false" aria-label="Radio tuner" title="Radio tuner">📻</button><button class="chip ico" id="snd" aria-pressed="true" aria-label="Sound effects on">🔊</button></div>
+      <div class="chips"><button class="chip ico" id="themebtn" aria-label="Theme: automatic" title="Theme">🌗</button><button class="chip ico" id="snd" aria-pressed="true" aria-label="Sound effects on">🔊</button></div>
     </div>
     <div class="seg" role="tablist" aria-label="Sections">
       <button role="tab" id="tab-target" data-view="target" aria-selected="true">Target</button>
@@ -282,10 +275,8 @@ input[type=range]{width:100%; accent-color:var(--accent)}
       <span class="maglabel" id="maglabel">Mag 1 &middot; 0/10</span>
     </div>
   </header>
-  <div id="hdrspace" aria-hidden="true"></div>
 
   <main>
-    <div class="card radio" id="radio" hidden></div>
     <section class="view" id="view-target" aria-labelledby="tab-target">
       <div class="card gamebar" id="gamebar" hidden></div>
       <div class="row" role="group" aria-label="Target source">
@@ -1898,194 +1889,6 @@ function gDone(box){
   r.appendChild(a);r.appendChild(b);box.appendChild(r);
 }
 
-/* ---------- 80s radio (synthesized, works offline) ---------- */
-var RKEY='grouptracker.radio';
-var STN=[
- {b:'FM',f:87.9,n:'Neon Drive',bpm:100,root:57,sc:'min',prog:[0,5,3,4],seed:3},
- {b:'FM',f:92.5,n:'Chrome Heart',bpm:118,root:62,sc:'min',prog:[0,3,5,4],seed:7},
- {b:'FM',f:98.1,n:'Miami Sunset',bpm:108,root:60,sc:'maj',prog:[0,4,5,3],seed:11},
- {b:'FM',f:104.3,n:'Night Arcade',bpm:126,root:52,sc:'min',prog:[0,6,5,6],seed:19},
- {b:'AM',f:640,n:'Gold Oldies',bpm:84,root:55,sc:'maj',prog:[0,5,3,4],seed:23},
- {b:'AM',f:1010,n:'Cruisin’ Radio',bpm:96,root:50,sc:'maj',prog:[0,3,4,3],seed:29}
-];
-var R={on:false,band:'FM',idx:0,vol:0.5,open:false,bus:null,master:null,timer:null,next:0,step:0,pad:[],noise:null,pref:true,gen:0};
-try{R.pref=localStorage.getItem(RKEY)!=='off'}catch(e){}
-var SCALES={min:[0,2,3,5,7,8,10],maj:[0,2,4,5,7,9,11]};
-function rctx(){
-  try{
-    if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}
-    if(AC.state==='suspended')AC.resume();
-    return AC;
-  }catch(e){return null}
-}
-function mhz(m){return 440*Math.pow(2,(m-69)/12)}
-function rnoise(a){
-  if(R.noise)return R.noise;
-  var len=a.sampleRate*1,b=a.createBuffer(1,len,a.sampleRate),d=b.getChannelData(0),i;
-  for(i=0;i<len;i++)d[i]=Math.random()*2-1;
-  R.noise=b;return b;
-}
-function rgain(){return MUTED?0:0.5*R.vol}
-function rchain(a){
-  /* rebuild the output chain for the current band */
-  if(R.master){try{R.master.disconnect()}catch(e){}}
-  var m=a.createGain();m.gain.value=rgain();R.master=m;
-  var bus=a.createGain();R.bus=bus;
-  if(R.band==='AM'){
-    var hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=260;
-    var lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;
-    var sh=a.createWaveShaper(),cv=new Float32Array(256),i;
-    for(i=0;i<256;i++){var x=i/128-1;cv[i]=Math.tanh(x*2.2)}sh.curve=cv;
-    bus.connect(hp);hp.connect(sh);sh.connect(lp);lp.connect(m);
-    var hs=a.createBufferSource();hs.buffer=rnoise(a);hs.loop=true;
-    var hf=a.createBiquadFilter();hf.type='bandpass';hf.frequency.value=2200;
-    var hg=a.createGain();hg.gain.value=0.05;hs.connect(hf);hf.connect(hg);hg.connect(m);hs.start();R.hiss=hs;
-  }else{
-    var hs2=a.createBiquadFilter();hs2.type='highshelf';hs2.frequency.value=6000;hs2.gain.value=3;
-    bus.connect(hs2);hs2.connect(m);R.hiss=null;
-  }
-  m.connect(a.destination);
-}
-function rv(f,dur,type,vol,t,cut){
-  var a=AC,o=a.createOscillator(),g=a.createGain(),n=o;
-  o.type=type;o.frequency.setValueAtTime(f,t);
-  if(cut){var lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=cut;o.connect(lp);n=lp}
-  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-  n.connect(g);g.connect(R.bus);o.start(t);o.stop(t+dur+0.05);
-}
-function rdrum(kind,t){
-  var a=AC;
-  if(kind==='k'){
-    var o=a.createOscillator(),g=a.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+0.14);
-    g.gain.setValueAtTime(0.55,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);o.connect(g);g.connect(R.bus);o.start(t);o.stop(t+0.25);
-  }else{
-    var s=a.createBufferSource();s.buffer=rnoise(a);var f=a.createBiquadFilter(),g2=a.createGain();
-    f.type='highpass';f.frequency.value=kind==='s'?1400:7000;
-    g2.gain.setValueAtTime(kind==='s'?0.32:kind==='o'?0.1:0.06,t);g2.gain.exponentialRampToValueAtTime(0.0001,t+(kind==='s'?0.2:kind==='o'?0.22:0.04));
-    s.connect(f);f.connect(g2);g2.connect(R.bus);s.start(t,Math.random()*0.5,0.3);
-    if(kind==='s')rv(190,0.12,'triangle',0.25,t);
-  }
-}
-function rnote(st,deg,oct){
-  var sc=SCALES[st.sc],d=((deg%7)+7)%7,o=Math.floor(deg/7);
-  return st.root+sc[d]+12*(o+(oct||0));
-}
-function rrand(seed){var x=Math.sin(seed*12.9898)*43758.5453;return x-Math.floor(x)}
-function rstep(st,s,t){
-  var bar=Math.floor(s/16),p=s%16,deg=st.prog[bar%st.prog.length],spb=60/st.bpm/4;
-  var am=st.b==='AM',swing=am&&p%2?spb*0.12:0;t+=swing;
-  if(p%4===0&&!(am&&p%8!==0&&p!==0))rdrum('k',t);
-  if(p===4||p===12)rdrum('s',t);
-  if(p%2===0)rdrum(p===14?'o':'h',t);
-  if(p%2===0)rv(mhz(rnote(st,deg,-2)),spb*1.8,'sawtooth',0.2,t,600);
-  var tri=[0,2,4,2,4,7,4,2],arp=rnote(st,deg+tri[p%8],am?0:1);
-  if(!am||p%4===0)rv(mhz(arp),spb*1.4,am?'triangle':'square',am?0.09:0.07,t,am?2400:3200);
-  if(p===0){
-    [0,2,4].forEach(function(k,i){
-      var f=mhz(rnote(st,deg+k,0)),dur=spb*16;
-      [-6,6].forEach(function(det){
-        var a=AC,o=a.createOscillator(),g=a.createGain(),lp=a.createBiquadFilter();
-        o.type='sawtooth';o.frequency.value=f;o.detune.value=det;lp.type='lowpass';lp.frequency.value=am?900:1400;
-        g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.045,t+spb*3);g.gain.linearRampToValueAtTime(0.0001,t+dur);
-        o.connect(lp);lp.connect(g);g.connect(R.bus);o.start(t);o.stop(t+dur+0.1);
-      });
-    });
-  }
-  if(p%2===0&&rrand(st.seed*100+bar*16+p)>(am?0.55:0.45)){
-    var pent=[0,2,4,7,9],nn=pent[Math.floor(rrand(st.seed+bar*3+p)*5)];
-    rv(mhz(rnote(st,deg+Math.round(nn*0.7),1)+12),spb*(am?3:2.4),am?'sine':'sawtooth',am?0.1:0.06,t,am?2200:2600);
-  }
-  if(am&&Math.random()<0.04){var s=AC.createBufferSource();s.buffer=rnoise(AC);var g=AC.createGain();g.gain.value=0.25;s.connect(g);g.connect(R.bus);s.start(t,Math.random()*0.5,0.012)}
-}
-function rsched(){
-  if(!R.on||!AC)return;
-  var st=STN[R.idx],spb=60/st.bpm/4;
-  while(R.next<AC.currentTime+0.25){rstep(st,R.step,R.next);R.next+=spb;R.step++}
-}
-function rstatic(dur){
-  var a=AC;if(!a)return;
-  var s=a.createBufferSource();s.buffer=rnoise(a);var f=a.createBiquadFilter(),g=a.createGain(),t=a.currentTime;
-  f.type='bandpass';f.frequency.setValueAtTime(800,t);f.frequency.exponentialRampToValueAtTime(4200,t+dur);
-  g.gain.setValueAtTime(MUTED?0.0001:0.28*R.vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  s.connect(f);f.connect(g);g.connect(a.destination);s.start(t,0,dur);
-}
-function radioStart(){
-  var a=rctx();if(!a)return;
-  R.on=true;R.gen++;clearInterval(R.timer);
-  if(R.hiss){try{R.hiss.stop()}catch(e){}}
-  var old=R.bus;
-  rchain(a);rstatic(0.4);
-  R.step=0;R.next=a.currentTime+0.35;R.timer=setInterval(rsched,60);
-  renderRadio();
-}
-function radioStop(){
-  R.on=false;clearInterval(R.timer);R.timer=null;
-  if(R.master&&AC){try{R.master.gain.setTargetAtTime(0,AC.currentTime,0.05)}catch(e){}}
-  if(R.hiss){try{R.hiss.stop()}catch(e){}R.hiss=null}
-  renderRadio();
-}
-function radioList(){return STN.map(function(s,i){return i}).filter(function(i){return STN[i].b===R.band})}
-function radioTune(dir){
-  var l=radioList(),p=l.indexOf(R.idx);if(p<0)p=0;
-  R.idx=l[(p+dir+l.length)%l.length];
-  if(R.on)radioStart();else renderRadio();
-  sfx('tick');
-}
-function radioBand(b){
-  if(R.band===b)return;R.band=b;R.idx=radioList()[0];
-  if(R.on)radioStart();else renderRadio();sfx('tick');
-}
-function radioToggle(){
-  if(R.on){radioStop();R.pref=false;try{localStorage.setItem(RKEY,'off')}catch(e){}}
-  else{R.pref=true;try{localStorage.setItem(RKEY,'on')}catch(e){}radioStart()}
-}
-function renderRadio(){
-  var chip=$('#radiochip');if(chip){chip.setAttribute('aria-pressed',R.on);chip.textContent=R.on?'Radio on':'Radio off'}
-  var tn=$('#radiotune');if(tn)tn.setAttribute('aria-pressed',R.open);
-  var box=$('#radio');if(!box)return;
-  box.hidden=!R.open;if(!R.open)return;
-  box.textContent='';
-  var st=STN[R.idx];
-  var top=el('div','rtop');
-  top.appendChild(el('b',null,st.b+' '+(st.b==='FM'?st.f.toFixed(1):st.f)));
-  top.appendChild(el('span','rname',st.n+' · 80s synth'));
-  box.appendChild(top);
-  var dial=el('div','rdial'),lo=R.band==='FM'?87.5:530,hi=R.band==='FM'?108:1700;
-  var nd=el('i','needle');nd.style.left=(Math.max(0,Math.min(1,(st.f-lo)/(hi-lo)))*100).toFixed(1)+'%';dial.appendChild(nd);
-  box.appendChild(dial);
-  var row=el('div','row');row.style.marginTop='10px';
-  var sg=el('div','seg grow');sg.setAttribute('role','group');
-  ['FM','AM'].forEach(function(b){var x=el('button',null,b);x.setAttribute('aria-pressed',R.band===b);x.addEventListener('click',function(){radioBand(b)});sg.appendChild(x)});
-  row.appendChild(sg);
-  var pv=el('button','btn','◀');pv.setAttribute('aria-label','Tune down');pv.addEventListener('click',function(){radioTune(-1)});
-  var nx=el('button','btn','▶');nx.setAttribute('aria-label','Tune up');nx.addEventListener('click',function(){radioTune(1)});
-  var pl=el('button','btn primary',R.on?'Stop':'Play');pl.addEventListener('click',radioToggle);
-  row.appendChild(pv);row.appendChild(nx);row.appendChild(pl);box.appendChild(row);
-  var vr=el('input');vr.type='range';vr.min=0;vr.max=100;vr.value=Math.round(R.vol*100);vr.setAttribute('aria-label','Radio volume');vr.style.marginTop='10px';
-  vr.addEventListener('input',function(){R.vol=vr.value/100;if(R.master&&AC)R.master.gain.setTargetAtTime(rgain(),AC.currentTime,0.03)});
-  box.appendChild(vr);
-  box.appendChild(el('p','hint','Original 80s-style synth stations made right on your phone, so they work with no signal. They are not real broadcasts or recordings.'));
-}
-function radioInit(){
-  $('#radiochip').addEventListener('click',function(){radioToggle()});
-  $('#radiotune').addEventListener('click',function(){R.open=!R.open;renderRadio()});
-  /* start on the first touch anywhere else, because phones block sound until you tap */
-  function first(e){
-    var t=e.target&&e.target.closest?e.target.closest('.chips,#radio'):null;
-    if(t)return;
-    document.removeEventListener('pointerdown',first,true);
-    if(R.pref&&!R.on)radioStart();
-  }
-  document.addEventListener('pointerdown',first,true);
-  /* phones only allow sound after a tap that finishes, so keep trying to wake the audio on every tap until it runs */
-  function wake(){
-    if(!R.on||!AC)return;
-    if(AC.state!=='running'){try{AC.resume()}catch(e){}}
-  }
-  ['click','touchend'].forEach(function(ev){document.addEventListener(ev,wake,true)});
-  renderRadio();
-}
-
 /* ---------- scan brain: learns on this phone from your corrections ---------- */
 var BKEY='grouptracker.brain';
 var B={n:0,det:0,rem:0,add:0,thr:1,rec:[],spl:0,std:0};
@@ -2134,28 +1937,51 @@ function renderBrain(){
   box.appendChild(b);
 }
 
+/* ---------- theme: auto / light / dark ---------- */
+var TKEY='grouptracker.theme';
+function themeGet(){var v='auto';try{v=localStorage.getItem(TKEY)||'auto'}catch(e){}return v==='light'||v==='dark'?v:'auto'}
+function themeApply(v){
+  var r=document.documentElement;
+  if(v==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',v);
+  var dark=v==='dark'||(v==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
+  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#121a0b':'#25301b');
+  var b=$('#themebtn');
+  if(b){b.textContent=v==='light'?'☀️':v==='dark'?'🌙':'🌗';
+    var n=v==='light'?'Light mode':v==='dark'?'Dark mode':'Automatic (matches your phone)';
+    b.setAttribute('aria-label','Theme: '+n);b.title='Theme: '+n}
+}
+function themeInit(){
+  themeApply(themeGet());
+  var b=$('#themebtn');if(!b)return;
+  b.addEventListener('click',function(){
+    var c=themeGet(),n=c==='auto'?'light':c==='light'?'dark':'auto';
+    try{localStorage.setItem(TKEY,n)}catch(e){}
+    themeApply(n);sfx('tap');
+    toast(n==='auto'?'Theme: automatic':n==='light'?'Light mode':'Dark mode');
+  });
+}
+
 /* ---------- wiring ---------- */
-function fitHeader(){var h=$('header.top'),sp=$('#hdrspace');if(h&&sp)sp.style.height=(h.offsetHeight+14)+'px'}
+function fitHeader(){}
 function fitStages(){
   fitHeader();
   applyStageZoom();
   var ls=$('#lvstage');if(ls)ls.style.width='min(100%,'+((vhUnit()-4)*L.aspect).toFixed(2)+'vh)';
 }
-var OFFREADY=false,APPV='v12';
+var OFFREADY=false,APPV='v13';
 function netStatus(){
   var sl=$('#subline');if(!sl)return;
   sl.textContent=(navigator.onLine===false?'Offline mode':'Online')+(OFFREADY?' · works offline':' · Holiday range')+' · '+APPV;
 }
 function init(){
-  load();gLoad();bLoad();radioInit();
+  load();gLoad();bLoad();themeInit();
   var rzT=null;
   function onResize(){clearTimeout(rzT);rzT=setTimeout(fitStages,150)}
   window.addEventListener('resize',onResize);window.addEventListener('orientationchange',onResize);
   window.addEventListener('online',netStatus);window.addEventListener('offline',netStatus);
   try{if(navigator.serviceWorker&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(function(){OFFREADY=true;netStatus()})}catch(e){}
   netStatus();fitHeader();
-  try{if(window.ResizeObserver)new ResizeObserver(fitHeader).observe($('header.top'))}catch(e){}
-  var wipeArm=false,wipeT=null;
+    var wipeArm=false,wipeT=null;
   $('#wipe').addEventListener('click',function(){
     var b=this;
     if(!wipeArm){wipeArm=true;b.textContent='Tap again to erase';b.className='btn warn grow';clearTimeout(wipeT);wipeT=setTimeout(function(){wipeArm=false;b.textContent='Clear all saved data';b.className='btn grow'},3000);return}
@@ -2293,7 +2119,7 @@ function init(){
   function sndLabel(){var b=$('#snd');b.textContent=MUTED?'🔇':'🔊';b.setAttribute('aria-label',MUTED?'Sound effects off':'Sound effects on');b.setAttribute('aria-pressed',!MUTED)}
   $('#snd').addEventListener('click',function(){
     MUTED=!MUTED;try{localStorage.setItem('grouptracker.mute',MUTED?'1':'0')}catch(e){}
-    sndLabel();if(R.master&&AC)R.master.gain.setTargetAtTime(rgain(),AC.currentTime,0.03);if(!MUTED)sfx('mark',3);
+    sndLabel();if(!MUTED)sfx('mark',3);
   });
   sndLabel();
   $('#scan').addEventListener('click',scanPhoto);
