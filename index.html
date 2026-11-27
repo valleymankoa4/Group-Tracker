@@ -140,13 +140,19 @@ details ul{margin:8px 0 0; padding-left:20px; display:grid; gap:6px; font-size:1
 .trend{width:100%; height:64px; display:block}
 .mag{display:flex; align-items:center; gap:10px; margin-top:10px}
 .pips{display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:5px; flex:1; min-width:0}
-.pip{aspect-ratio:1; border-radius:50%; background:rgba(255,255,255,.14); color:#d9d6bb; display:grid; place-items:center; font:600 11px var(--font-body); border:1.5px solid transparent; transition:background .25s,color .25s}
-.pip.on{background:var(--shot); color:var(--shot-ink)}
+.pips{align-items:end}
+.pip{position:relative; aspect-ratio:1/2.15; display:flex; align-items:flex-end; justify-content:center; background:none; border:0; transition:transform .25s}
+.pip::before{content:""; position:absolute; left:14%; right:14%; top:0; height:47%; border-radius:50% 50% 8% 8% / 92% 92% 8% 8%; background:rgba(255,255,255,.16); border:1.5px solid transparent; transition:background .25s}
+.pip::after{content:""; position:absolute; left:3%; right:3%; bottom:0; height:57%; border-radius:2px 2px 6px 6px; background:rgba(255,255,255,.1); border:1.5px solid transparent; border-top:2px solid rgba(0,0,0,.28); transition:background .25s}
+.pip i{position:relative; z-index:1; font:700 11px var(--font-body); font-style:normal; margin-bottom:5px; color:#d9d6bb}
+.pip.on::before{background:linear-gradient(90deg,#c9783a,#f0a35e 45%,#a85a22)}
+.pip.on::after{background:linear-gradient(90deg,#b8902f,#ffe08a 45%,#9a7421)}
+.pip.on i{color:#2a1f00}
 .pip.fresh{animation:pop .55s ease-out}
-.pip.next{border-color:var(--shot); animation:blink 1.4s ease-in-out infinite}
+.pip.next::before,.pip.next::after{border-color:var(--shot); animation:blink 1.4s ease-in-out infinite}
 .maglabel{font:600 12px var(--font-body); color:#d9d6bb; white-space:nowrap; font-variant-numeric:tabular-nums}
 @keyframes pop{0%{transform:scale(.55)}60%{transform:scale(1.3)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion: reduce){.pip.fresh,.pip.next{animation:none}}
+@media (prefers-reduced-motion: reduce){.pip.fresh,.pip.next::before,.pip.next::after{animation:none}}
 .thumbs{display:grid; grid-template-columns:repeat(auto-fill,minmax(86px,1fr)); gap:8px; margin-top:10px}
 .thumb{position:relative; border-radius:10px; overflow:hidden; background:var(--surface2); aspect-ratio:1}
 .thumb canvas{width:100%; height:100%; display:block}
@@ -178,6 +184,23 @@ details ul{margin:8px 0 0; padding-left:20px; display:grid; gap:6px; font-size:1
 .sync .lbl{position:absolute; left:0; right:0; bottom:10px; text-align:center; font:700 13px var(--font-body); color:#fff; letter-spacing:.04em; text-shadow:0 1px 3px #000,0 0 6px #000}
 @keyframes sweep{from{top:6%}to{top:92%}}
 @media (prefers-reduced-motion: reduce){.sync .line{animation:none; top:50%} .sync .ret{animation:none}}
+.gin{width:100%; min-height:44px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:0 12px; font:600 16px var(--font-body)}
+.gin-row{display:grid; grid-template-columns:14px minmax(0,1fr); gap:10px; align-items:center}
+.gdot{width:14px; height:14px; border-radius:50%; background:var(--pc)}
+.pcard{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:center; border-left:8px solid var(--pc)}
+.pcard.cur{box-shadow:0 0 0 2px var(--pc)}
+.pcard h3{margin:0; font:700 17px var(--font-display); overflow-wrap:anywhere}
+.pcard .tot{grid-row:1/3; grid-column:2; font:700 34px var(--font-display); font-variant-numeric:tabular-nums; text-align:right; line-height:1}
+.pcard .tot small{display:block; font:600 11px var(--font-body); color:var(--muted)}
+.pcard .meta{font-size:13px; color:var(--muted)}
+.pills{display:flex; flex-wrap:wrap; gap:6px; grid-column:1/-1}
+.pill{padding:3px 9px; border-radius:999px; background:var(--surface2); font:600 12px var(--font-body); font-variant-numeric:tabular-nums}
+.gbanner{text-align:center}
+.gbanner .big{font:700 22px var(--font-display); margin:0}
+.gbanner .sub2{color:var(--muted); font-size:14px; margin:4px 0 0}
+.gbar-t{display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between}
+.gbar-t b{font-family:var(--font-display)}
+.win{background:linear-gradient(135deg,var(--surface),var(--surface2))}
 #lvstage{touch-action:none}
 html{touch-action:manipulation}
 .shot.bull b{width:56px; height:56px; left:-28px; top:-28px; border-color:#fff; animation-duration:.9s}
@@ -199,6 +222,7 @@ input[type=range]{width:100%; accent-color:var(--accent)}
     <div class="seg" role="tablist" aria-label="Sections">
       <button role="tab" id="tab-target" data-view="target" aria-selected="true">Target</button>
       <button role="tab" id="tab-live" data-view="live" aria-selected="false">Live</button>
+      <button role="tab" id="tab-game" data-view="game" aria-selected="false">Game</button>
       <button role="tab" id="tab-fix" data-view="fix" aria-selected="false">Fix it</button>
       <button role="tab" id="tab-history" data-view="history" aria-selected="false">History</button>
     </div>
@@ -210,6 +234,7 @@ input[type=range]{width:100%; accent-color:var(--accent)}
 
   <main>
     <section class="view" id="view-target" aria-labelledby="tab-target">
+      <div class="card gamebar" id="gamebar" hidden></div>
       <div class="row" role="group" aria-label="Target source">
         <button class="chip" id="src-drawn" aria-pressed="true">Practice target</button>
         <button class="chip" id="src-cam" aria-pressed="false">Take photo</button>
@@ -281,6 +306,8 @@ input[type=range]{width:100%; accent-color:var(--accent)}
       </div>
       <p class="hint">Mount the phone so it cannot move, with good even light on the target. Lock the target before the first shot. Detection is a best guess, so check the dots on the Target tab.</p>
     </section>
+
+    <section class="view" id="view-game" aria-labelledby="tab-game" hidden></section>
 
     <section class="view" id="view-fix" aria-labelledby="tab-fix" hidden>
       <div class="card">
@@ -474,6 +501,7 @@ function renderTarget(){
   $('#check').hidden=!sampleFn||!S.shots.length||S.example;
   renderReview();
   renderMag();
+  renderGameBar();
   $('#save').textContent=S.editingId?'Update session':'Save session';
   $('#save').disabled=S.example||!S.shots.length;
   $('#undo').disabled=!S.shots.length||S.example;
@@ -633,10 +661,10 @@ function openSession(rec){
 function setView(v){
   if(S.view==='live'&&v!=='live')lvStopMedia();
   S.view=v;
-  ['target','live','fix','history'].forEach(function(n){
+  ['target','live','game','fix','history'].forEach(function(n){
     var on=n===v;$('#view-'+n).hidden=!on;$('#tab-'+n).setAttribute('aria-selected',on);
   });
-  if(v==='target')renderTarget();else if(v==='live')renderLive();else if(v==='fix')renderFix();else renderHistory();
+  if(v==='target')renderTarget();else if(v==='live')renderLive();else if(v==='fix')renderFix();else if(v==='game')renderGame();else renderHistory();
   renderMag();
   window.scrollTo(0,0);
 }
@@ -650,7 +678,7 @@ function shotCount(){
 function renderMag(){
   var box=$('#pips');
   if(!magBuilt){
-    for(var i=1;i<=10;i++){var p=el('span','pip',String(i));box.appendChild(p)}
+    for(var i=1;i<=10;i++){var p=el('span','pip');p.appendChild(el('i',null,String(i)));box.appendChild(p)}
     magBuilt=true;
   }
   var n=shotCount(),mag=n?Math.floor((n-1)/10)+1:1,inMag=n?n-(mag-1)*10:0;
@@ -714,6 +742,8 @@ function sfx(n,k){
     case 'lock':burst(0.03,0.18,0,2000);tone(300,0.07,'square',0.05);break;
     case 'bull':burst(0.45,0.22,0,3000);tone(196,0.14,'sawtooth',0.08,0,90);[523,659,784,1047,1319].forEach(function(f,i){tone(f,0.16,'square',0.06,0.05+i*0.07)});tone(1568,0.55,'triangle',0.08,0.42);break;
     case 'xring':sfx('bull');tone(2093,0.7,'sine',0.06,0.45);burst(0.7,0.18,0.4,5000);break;
+    case 'turn':tone(523,0.1,'triangle',0.1);tone(784,0.1,'triangle',0.1,0.09);tone(1047,0.3,'triangle',0.1,0.18);burst(0.06,0.1,0,3000);break;
+    case 'win':[523,659,784,1047,784,1047,1319].forEach(function(f,i){tone(f,0.2,'square',0.06,i*0.11);tone(f/2,0.2,'triangle',0.07,i*0.11)});tone(1568,0.8,'triangle',0.09,0.8);burst(0.5,0.12,0.8,4000);break;
     case 'sync':[400,520,640,760].forEach(function(f,i){tone(f,0.07,'sine',0.06,i*0.3)});break;
     case 'synced':tone(660,0.1,'sine',0.1);tone(990,0.28,'sine',0.1,0.09);break;
     case 'syncfail':tone(200,0.18,'square',0.05);tone(140,0.26,'square',0.05,0.16);break;
@@ -1300,9 +1330,200 @@ function exportCSV(){
   });
 }
 
+/* ---------- game mode ---------- */
+var GKEY='grouptracker.game';
+var GCOL=['#d6453d','#2f7fd0','#8a5bd0'];
+var G={phase:'setup',count:2,names:['Player 1','Player 2','Player 3'],rounds:3,per:5,turns:[],confirm:false};
+var gConfTimer=null;
+function gLoad(){
+  try{var raw=localStorage.getItem(GKEY);if(!raw)return;var d=JSON.parse(raw);
+    if(!d||typeof d!=='object')return;
+    if(d.phase==='setup'||d.phase==='play'||d.phase==='done')G.phase=d.phase;
+    if(d.count>=1&&d.count<=3)G.count=d.count|0;
+    if(Array.isArray(d.names))for(var i=0;i<3;i++)if(typeof d.names[i]==='string')G.names[i]=d.names[i].slice(0,14);
+    if([1,2,3,5].indexOf(d.rounds)>=0)G.rounds=d.rounds;
+    if([3,5,10].indexOf(d.per)>=0)G.per=d.per;
+    if(Array.isArray(d.turns))G.turns=d.turns.filter(function(t){return t&&typeof t.pts==='number'&&t.pi>=0&&t.pi<3});
+  }catch(e){}
+}
+function gSave(){try{localStorage.setItem(GKEY,JSON.stringify({phase:G.phase,count:G.count,names:G.names,rounds:G.rounds,per:G.per,turns:G.turns}))}catch(e){}}
+function gName(i){return (G.names[i]||'').trim()||('Player '+(i+1))}
+function gTotalTurns(){return G.count*G.rounds}
+function gCur(){var i=G.turns.length;return {pi:i%G.count,round:Math.floor(i/G.count)+1}}
+function gTotals(){
+  var t=[],i;for(i=0;i<G.count;i++)t.push({pi:i,pts:0,xs:0,turns:[]});
+  G.turns.forEach(function(r){if(t[r.pi]){t[r.pi].pts+=r.pts;t[r.pi].xs+=r.xs;t[r.pi].turns.push(r)}});
+  return t;
+}
+function gRanked(){return gTotals().slice().sort(function(a,b){return b.pts-a.pts||b.xs-a.xs})}
+
+/* Ring points: 10 inside the bull, then one point less for every bull-radius further out. X ring adds 1. */
+function ringScore(p){
+  var b=currentBull()||{rx:0.1,ry:0.096},c=S.center;
+  var nx=(p[0]-c[0])/b.rx,ny=(p[1]-c[1])/b.ry,r=Math.sqrt(nx*nx+ny*ny);
+  return {r:r,pts:r<=1?10:Math.max(0,10-Math.ceil(r-1)),x:r<=0.447};
+}
+function gScoreShots(shots){
+  var list=shots.map(ringScore),ring=0,xs=0,notes=[],bonus=0;
+  list.forEach(function(s){ring+=s.pts;if(s.x){xs++;bonus++}});
+  if(xs)notes.push(xs+' X ring (+'+xs+')');
+  if(shots.length>=3){
+    var mx=0,my=0,b=currentBull()||{rx:0.1,ry:0.096};
+    shots.forEach(function(p){mx+=p[0];my+=p[1]});mx/=shots.length;my/=shots.length;
+    var sp=0;shots.forEach(function(p){sp+=Math.hypot((p[0]-mx)/b.rx,(p[1]-my)/b.ry)});sp/=shots.length;
+    if(sp<=1){bonus+=5;notes.push('Tight group (+5)')}
+    else if(sp<=1.75){bonus+=2;notes.push('Good group (+2)')}
+  }
+  return {ring:ring,bonus:bonus,pts:ring+bonus,xs:xs,notes:notes,list:list};
+}
+function gMarked(){return S.example?0:S.shots.length}
+
+function gStart(){
+  G.phase='play';G.turns=[];G.confirm=false;gSave();sfx('lock');
+  S.shots=[];S.maybe=[];S.sel=-1;S.pick=null;S.example=false;S.editingId=null;S.centerSet=false;
+  renderGame();
+}
+function gScoreTurn(){
+  if(G.phase!=='play')return;
+  var n=gMarked(),cur=gCur();
+  if(!n){sfx('error');toast('Mark '+gName(cur.pi)+'’s shots on the Target tab first.');return}
+  if(n!==G.per&&!G.confirm){
+    G.confirm=true;sfx('tick');clearTimeout(gConfTimer);gConfTimer=setTimeout(function(){G.confirm=false;refreshGame()},3500);
+    refreshGame();return;
+  }
+  G.confirm=false;clearTimeout(gConfTimer);
+  var r=gScoreShots(S.shots);
+  G.turns.push({pi:cur.pi,round:cur.round,pts:r.pts,ring:r.ring,xs:r.xs,n:n,notes:r.notes});
+  var msg=gName(cur.pi)+' scored '+r.pts+(r.notes.length?' · '+r.notes.join(', '):'');
+  S.shots=[];S.maybe=[];S.sel=-1;S.pick=null;S.centerSet=false;S.editingId=null;S.example=false;S.zoom=1;
+  if(S.mode==='photo')S.img=null;
+  if(G.turns.length>=gTotalTurns()){G.phase='done';gSave();sfx('win');setView('game');return}
+  gSave();sfx('turn');setView('game');
+  var nx=gCur();toast(msg+'. Next: '+gName(nx.pi));
+}
+function gUndoTurn(){
+  if(!G.turns.length)return;G.turns.pop();G.phase='play';G.confirm=false;gSave();sfx('remove');renderGame();
+}
+function refreshGame(){renderGameBar();if(S.view==='game')renderGame()}
+
+function renderGameBar(){
+  var b=$('#gamebar');if(!b)return;
+  if(G.phase!=='play'){b.hidden=true;return}
+  b.hidden=false;b.textContent='';
+  var cur=gCur(),n=gMarked();
+  b.style.borderLeft='8px solid '+GCOL[cur.pi];
+  var t=el('div','gbar-t'),l=el('div');
+  l.appendChild(el('b',null,gName(cur.pi)+'’s turn'));
+  l.appendChild(el('div','hint','Round '+cur.round+' of '+G.rounds+' · '+n+' of '+G.per+' shots marked'));
+  var btn=el('button','btn primary',G.confirm?'Tap again to score '+n:'Score turn');
+  btn.addEventListener('click',gScoreTurn);
+  t.appendChild(l);t.appendChild(btn);b.appendChild(t);
+}
+
+function seg(label,opts,cur,onPick){
+  var d=el('div','seg');d.setAttribute('role','group');d.setAttribute('aria-label',label);
+  opts.forEach(function(o){
+    var b=el('button',null,o.t);b.setAttribute('aria-pressed',o.v===cur);
+    b.addEventListener('click',function(){sfx('tap');onPick(o.v)});d.appendChild(b);
+  });
+  return d;
+}
+function renderGame(){
+  var box=$('#view-game');box.textContent='';
+  if(G.phase==='setup')gSetup(box);else if(G.phase==='play')gPlay(box);else gDone(box);
+  renderMag();renderGameBar();
+}
+function gSetup(box){
+  var c=el('div','card');
+  c.appendChild(el('h2',null,'Game mode'));
+  c.appendChild(el('p','hint','Take turns on the same target setup. Every shot scores by ring, and the best total wins. Up to three shooters.'));
+  box.appendChild(c);
+  var p=el('div','card');
+  p.appendChild(el('h2',null,'Players'));
+  var s1=seg('Number of players',[{t:'Solo',v:1},{t:'2 players',v:2},{t:'3 players',v:3}],G.count,function(v){G.count=v;gSave();renderGame()});
+  s1.style.margin='10px 0';p.appendChild(s1);
+  var g=el('div');g.style.cssText='display:grid;gap:8px';
+  for(var i=0;i<G.count;i++)(function(i){
+    var r=el('div','gin-row');r.style.setProperty('--pc',GCOL[i]);
+    r.appendChild(el('span','gdot'));
+    var inp=el('input','gin');inp.type='text';inp.maxLength=14;inp.value=G.names[i];inp.setAttribute('aria-label','Player '+(i+1)+' name');inp.placeholder='Player '+(i+1);
+    inp.addEventListener('input',function(){G.names[i]=inp.value;gSave()});
+    r.appendChild(inp);g.appendChild(r);
+  })(i);
+  p.appendChild(g);box.appendChild(p);
+  var o=el('div','card');
+  o.appendChild(el('h2',null,'Rounds'));
+  var s2=seg('Rounds',[{t:'1',v:1},{t:'2',v:2},{t:'3',v:3},{t:'5',v:5}],G.rounds,function(v){G.rounds=v;gSave();renderGame()});
+  s2.style.margin='10px 0 14px';o.appendChild(s2);
+  o.appendChild(el('h2',null,'Shots per turn'));
+  var s3=seg('Shots per turn',[{t:'3',v:3},{t:'5',v:5},{t:'10 (full mag)',v:10}],G.per,function(v){G.per=v;gSave();renderGame()});
+  s3.style.marginTop='10px';o.appendChild(s3);
+  box.appendChild(o);
+  var rl=el('div','card'),d=el('details');
+  d.appendChild(el('summary',null,'How points work'));
+  var u=el('ul');
+  ['Bull’s-eye ring: 10 points. Each ring further out is one point less, down to 1.','X ring (dead center): +1 bonus.','Tight group, 3 or more shots inside about one bull-radius: +5. Good group: +2.','Highest total wins. Ties go to the most X hits.','Ring size comes from the red bull on your target, and from the center you set on photos.'].forEach(function(t){u.appendChild(el('li',null,t))});
+  d.appendChild(u);rl.appendChild(d);box.appendChild(rl);
+  var go=el('button','btn primary','Start game · '+gTotalTurns()+' turns');go.style.width='100%';
+  go.addEventListener('click',gStart);box.appendChild(go);
+  box.appendChild(el('p','hint','Safety first: only load and fire on the firing line, one shooter at a time.'));
+}
+function gBoard(box,ranked,curPi){
+  ranked.forEach(function(t,idx){
+    var c=el('div','card pcard'+(t.pi===curPi?' cur':''));c.style.setProperty('--pc',GCOL[t.pi]);
+    c.appendChild(el('h3',null,(G.phase==='done'&&idx===0?'1st · ':G.phase==='done'?(idx+1)+(idx===1?'nd':'rd')+' · ':'')+gName(t.pi)));
+    var tot=el('div','tot',String(t.pts));tot.appendChild(el('small',null,'points'));c.appendChild(tot);
+    c.appendChild(el('div','meta',t.xs+' X · '+t.turns.length+' of '+G.rounds+' turns'+(t.pi===curPi&&G.phase==='play'?' · up now':'')));
+    var pl=el('div','pills');
+    t.turns.forEach(function(r,i){var pp=el('span','pill','R'+(i+1)+' '+r.pts);pp.title=r.notes.join(', ');pl.appendChild(pp)});
+    if(t.turns.length)c.appendChild(pl);
+    box.appendChild(c);
+  });
+}
+function gPlay(box){
+  var cur=gCur(),n=gMarked();
+  var b=el('div','card gbanner');b.style.borderTop='6px solid '+GCOL[cur.pi];
+  b.appendChild(el('p','big',gName(cur.pi)+'’s turn'));
+  b.appendChild(el('p','sub2','Round '+cur.round+' of '+G.rounds+' · fire '+G.per+' shots, then mark them on the Target tab'));
+  box.appendChild(b);
+  var t=el('div','card');
+  t.appendChild(el('h2',null,n+' of '+G.per+' shots marked'));
+  if(n){
+    var r=gScoreShots(S.shots);
+    t.appendChild(el('p','hint','Preview: '+r.list.map(function(s){return s.pts}).join(' + ')+' = '+r.ring+(r.bonus?' +'+r.bonus+' bonus':'')+' → '+r.pts+' points'));
+  }else t.appendChild(el('p','hint','Photograph the target or use the practice target, mark each hole, then come back here or tap Score turn on the Target tab.'));
+  var row=el('div','row');row.style.marginTop='10px';
+  var m=el('button','btn grow','Mark shots');m.addEventListener('click',function(){sfx('tap');setView('target')});
+  var sc=el('button','btn primary grow',G.confirm?'Tap again to score '+n:'Score turn');sc.addEventListener('click',gScoreTurn);
+  row.appendChild(m);row.appendChild(sc);t.appendChild(row);
+  if(G.confirm)t.appendChild(el('p','hint','You marked '+n+' but this game is '+G.per+' per turn. Tap again to score it anyway.'));
+  box.appendChild(t);
+  gBoard(box,gTotals(),cur.pi);
+  var r2=el('div','row');
+  var u=el('button','btn grow','Undo last turn');u.disabled=!G.turns.length;u.addEventListener('click',gUndoTurn);
+  var e=el('button','btn grow','End game');e.addEventListener('click',function(){
+    if(G.turns.length&&G.confirm!=='end'){G.confirm='end';e.textContent='Tap again to end';e.className='btn warn grow';setTimeout(function(){if(G.confirm==='end'){G.confirm=false;if(S.view==='game')renderGame()}},3000);return}
+    G.confirm=false;G.phase=G.turns.length?'done':'setup';gSave();sfx(G.turns.length?'win':'reset');renderGame();
+  });
+  r2.appendChild(u);r2.appendChild(e);box.appendChild(r2);
+}
+function gDone(box){
+  var rk=gRanked(),top=rk[0],tie=rk.length>1&&rk[1].pts===top.pts&&rk[1].xs===top.xs;
+  var w=el('div','card gbanner win');w.style.borderTop='6px solid '+GCOL[top.pi];
+  var who=tie?rk.filter(function(t){return t.pts===top.pts&&t.xs===top.xs}).map(function(t){return gName(t.pi)}).join(' & '):gName(top.pi);
+  w.appendChild(el('p','big',tie?'Tie: '+who:(G.count===1?'Final score':'Winner: '+who)));
+  w.appendChild(el('p','sub2',top.pts+' points'+(G.count>1&&!tie?' · '+top.xs+' X':'')+' · '+G.turns.length+' turns played'));
+  box.appendChild(w);
+  gBoard(box,rk,-1);
+  var r=el('div','row');
+  var a=el('button','btn primary grow','Play again');a.addEventListener('click',gStart);
+  var b=el('button','btn grow','New setup');b.addEventListener('click',function(){G.phase='setup';G.turns=[];gSave();sfx('tap');renderGame()});
+  r.appendChild(a);r.appendChild(b);box.appendChild(r);
+}
+
 /* ---------- wiring ---------- */
 function init(){
-  load();
+  load();gLoad();
   document.querySelectorAll('[data-view]').forEach(function(b){b.addEventListener('click',function(){setView(b.dataset.view)})});
   $('#src-drawn').addEventListener('click',function(){
     if(S.mode==='drawn')return;
