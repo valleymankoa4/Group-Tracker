@@ -2141,7 +2141,7 @@ function fitStages(){
   applyStageZoom();
   var ls=$('#lvstage');if(ls)ls.style.width='min(100%,'+((vhUnit()-4)*L.aspect).toFixed(2)+'vh)';
 }
-var OFFREADY=false,APPV='v11';
+var OFFREADY=false,APPV='v12';
 function netStatus(){
   var sl=$('#subline');if(!sl)return;
   sl.textContent=(navigator.onLine===false?'Offline mode':'Online')+(OFFREADY?' · works offline':' · Holiday range')+' · '+APPV;
