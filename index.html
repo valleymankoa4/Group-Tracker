@@ -49,8 +49,8 @@ body{
   margin:0; color:var(--ink); font-family:var(--font-body); font-size:15px; line-height:1.5;
   padding-block:0 40px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
 }
-body::after{content:""; position:fixed; inset:0; z-index:-1; background-image:url("camo.jpg"),var(--camo); background-size:cover,320px 320px; background-position:center; background-color:var(--bg); pointer-events:none}
-@media (orientation:portrait){body::after{background-image:url("camo-p.jpg"),var(--camo)}}
+body::after{content:""; position:fixed; inset:0; z-index:-1; background-image:url("camo.jpeg"),var(--camo); background-size:cover,320px 320px; background-position:center; background-color:var(--bg); pointer-events:none}
+@media (orientation:portrait){body::after{background-image:url("camo-p.jpeg"),var(--camo)}}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body::after{filter:brightness(.5) saturate(.9)}}
 :root[data-theme="dark"] body::after{filter:brightness(.5) saturate(.9)}
 body::before{content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); background:var(--hdr); z-index:10}
@@ -2072,10 +2072,10 @@ function fitStages(){
   applyStageZoom();
   var ls=$('#lvstage');if(ls)ls.style.width='min(100%,'+((vhUnit()-4)*L.aspect).toFixed(2)+'vh)';
 }
-var OFFREADY=false;
+var OFFREADY=false,APPV='v11';
 function netStatus(){
   var sl=$('#subline');if(!sl)return;
-  sl.textContent=(navigator.onLine===false?'Offline mode':'Online')+(OFFREADY?' · works offline':' · Holiday range');
+  sl.textContent=(navigator.onLine===false?'Offline mode':'Online')+(OFFREADY?' · works offline':' · Holiday range')+' · '+APPV;
 }
 function init(){
   load();gLoad();bLoad();radioInit();
