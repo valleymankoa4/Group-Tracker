@@ -258,6 +258,22 @@ input[type=range]{width:100%; accent-color:var(--accent)}
 .gclock{font:700 44px var(--font-display); font-variant-numeric:tabular-nums; text-align:center; margin:4px 0 10px}
 textarea.gin{resize:vertical; width:100%}
 datalist{display:none}
+.figs{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin:12px 0}
+.fig{margin:0; background:var(--surface2); border-radius:18px; padding:8px 8px 10px; text-align:center; min-width:0}
+.fig svg{width:100%; height:auto; display:block}
+.fig figcaption{font-size:12px; color:var(--muted); margin-top:4px; line-height:1.3}
+.f-gun{fill:var(--ink)} .f-ghost{opacity:.16} .f-line,.f-eye,.f-win,.f-tg,.f-mag{fill:none; stroke:var(--ink); stroke-width:3; stroke-linecap:round}
+.f-dot{fill:var(--accent)} .f-skin{fill:#d9a77e} .f-crease{stroke:#b07f55; stroke-width:2; fill:none} .f-coin,.f-round{fill:#d8b13a}
+.f-dummy{fill:none; stroke:var(--accent-text); stroke-width:2.5; stroke-dasharray:3 3}
+.f-arrow{fill:none; stroke-width:4; stroke-linecap:round; stroke-linejoin:round} .f-bad{stroke:var(--accent-text)} .f-arrow-n{stroke:var(--muted)}
+.f-aim{stroke:var(--muted); stroke-width:2; stroke-dasharray:4 5; fill:none}
+.f-txt{font:600 11px var(--font-body); fill:var(--muted)} .f-txt.f-ok{fill:var(--good)}
+.pulse{animation:fpulse 1.6s ease-in-out infinite}
+@keyframes fpulse{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){.pulse{animation:none}}
+.vidlink{display:inline-flex; align-items:center; text-decoration:none; margin-top:10px}
+#fixtrust details+details{margin-top:10px}
+#fixtrust li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -375,6 +391,28 @@ datalist{display:none}
         </div>
       </div>
       <div class="card advice" id="advice"></div>
+      <div class="card" id="fixtrust">
+        <details>
+          <summary>How much should I trust this chart?</summary>
+          <ul>
+            <li>It assumes a two-handed grip, a right-handed shooter (mirrored for lefties) and a gun that is zeroed.</li>
+            <li>Published charts disagree on a few spots, mostly left versus right and trigger finger placement. Test one change at a time with dry fire.</li>
+            <li>Three shots is a small sample. Five or more from a rest tells you more.</li>
+            <li>A tight group that is just off center can be the zero, not you. Check the gun from a rest first.</li>
+            <li>Think of the chart as a short list of suspects, not a verdict. A coach watching you shoot beats any chart.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Where this comes from</summary>
+          <p class="hint">Written in my own words from these instructor articles (open in your browser):</p>
+          <ul>
+            <li><a href="https://www.nrafamily.org/content/what-your-pistol-target-is-trying-to-tell-you" target="_blank" rel="noopener noreferrer">NRA Family: What your pistol target is trying to tell you</a></li>
+            <li><a href="https://www.shootingillustrated.com/content/what-shot-feedback-can-tell-you-about-marksmanship-errors" target="_blank" rel="noopener noreferrer">Shooting Illustrated: What shot feedback can tell you</a></li>
+            <li><a href="https://bulletin.accurateshooter.com/?p=66290" target="_blank" rel="noopener noreferrer">AccurateShooter: How to diagnose handgun accuracy issues</a></li>
+            <li><a href="https://www.nrawomen.com/content/target-assessment-troubleshooting-and-fixing-beginner-shooting-errors-1" target="_blank" rel="noopener noreferrer">NRA Women: Target assessment</a></li>
+          </ul>
+        </details>
+      </div>
       <div class="card">
         <details>
           <summary>Rule out the gun first</summary>
@@ -417,36 +455,129 @@ var S={view:'target',mode:'drawn',img:null,aspect:0.75,shots:EXAMPLE.map(functio
   center:[0.5,0.5],tool:'shot',zoom:1,flashIdx:-1,hand:'R',sessions:[],example:true,pick:null,editingId:null,confirmReset:false,maybe:[],sel:-1,centerSet:false};
 var dl=null, resetTimer=null, toastTimer=null, delTimer=null, delId=null;
 
-var ADV={
- 12:{pos:'High',cause:'The muzzle is lifting as the shot breaks. Common when the wrists break upward or you brace against recoil.',
-  fixes:['Lock your wrists and keep the gun on target through the whole shot.','Watch the front sight or dot, not the hole.','Press the trigger straight back without pushing the gun forward.'],drill:'Dry fire with a coin on the slide. It should stay put.'},
- 1:{pos:'High-right',cause:'Heeling: the base of your palm pushes the gun up and right as you squeeze, often with too little trigger finger.',
-  fixes:['Relax the heel of your shooting hand and keep pressure even.','Put the pad of your finger on the trigger, not the tip.','Let your support hand do most of the gripping.'],drill:'Dry fire watching the dot. It should not jump up or right before the click.'},
- 2:{pos:'High-right',cause:'Heeling: the base of your palm pushes the gun up and right as you squeeze, often with too little trigger finger.',
-  fixes:['Relax the heel of your shooting hand and keep pressure even.','Put the pad of your finger on the trigger, not the tip.','Let your support hand do most of the gripping.'],drill:'Dry fire watching the dot. It should not jump up or right before the click.'},
- 3:{pos:'Right',cause:'Too little finger on the trigger, so the press pushes the gun right.',
-  fixes:['Slide the finger in until the pad touches the trigger.','Press straight back, not sideways.','Keep your support hand firm so it does not shove the gun right.'],drill:'Dry fire with a coin on the slide and check the finger position each rep.'},
- 4:{pos:'Low-right',cause:'A mix of too little finger and tightening your grip as you press.',
-  fixes:['Put the pad of your finger on the trigger.','Set your grip pressure before the shot and keep it constant.','Press straight back toward the rear of the gun.'],drill:'Dry fire slowly. Only the trigger finger should move.'},
- 5:{pos:'Low-right',cause:'Tightening your fingers around the grip as you squeeze, which dips the muzzle down and right.',
-  fixes:['Grip firmly first, then keep that pressure the same.','Move only the trigger finger when the shot breaks.','Support hand about 60% of the grip, shooting hand about 40%.'],drill:'Dry fire and watch for any dot dip as your other fingers tense.'},
- 6:{pos:'Low',cause:'Anticipating recoil: you push the muzzle down just before the shot.',
-  fixes:['Ball and dummy drill: have a friend mix a snap cap into your magazine.','Slow down and fire one deliberate shot at a time.','Follow through: hold the trigger back and watch the sight lift.'],drill:'Ball and dummy drill, then dry fire with a coin on the slide.'},
- 7:{pos:'Low-left',cause:'Jerking the trigger or squeezing with the whole hand, often while bracing for recoil.',
-  fixes:['Pad of the finger on the trigger, pressed straight back.','Keep your other fingers still while the trigger finger moves.','Use the ball and dummy drill to expose the flinch.'],drill:'Dry fire with a coin on the slide. If it tips, your hand is squeezing.'},
- 8:{pos:'Low-left',cause:'Jerking the trigger, often with too much finger on it.',
-  fixes:['Move the finger out so the pad, not the joint, is on the trigger.','Squeeze slowly and let the shot surprise you.','Use the ball and dummy drill to expose the flinch.'],drill:'Dry fire with a coin on the slide, one slow press at a time.'},
- 9:{pos:'Left',cause:'Too much finger on the trigger, so the press drags the gun left.',
-  fixes:['Move the finger out so the pad, not the joint, is on the trigger.','Press straight back toward the rear of the gun.','Keep the grip high on the backstrap.'],drill:'Dry fire and check the finger position before every press.'},
- 10:{pos:'High-left',cause:'Too much finger on the trigger plus tension in the thumbs or forearms.',
-  fixes:['Reduce finger on the trigger until the pad touches.','Relax the thumbs. Point them forward and do not clamp.','Loosen the support hand slightly and keep it even.'],drill:'Dry fire and watch for the dot pulling up and left.'},
- 11:{pos:'High-left',cause:'Thumbing: squeezing with the thumbs, or tension that pulls the gun up and left.',
-  fixes:['Point both thumbs forward along the frame.','Squeeze with the fingers, not the thumbs.','Keep your wrists locked and relaxed.'],drill:'Dry fire and watch for the dot pulling up and left as you press.'}
+var ADV={};
+(function(){
+  function add(hours,o){hours.forEach(function(h){ADV[h]=o})}
+  add([12],{pos:'High',
+    causes:[['Heeling','Pushing up with the heel of your shooting hand as you press the trigger.'],['Not controlling muzzle rise','The gun is still lifting from the last shot, or you lift it yourself as the shot breaks.'],['Sight picture','Front sight sitting high in the notch. With your red dot, the dot may be riding high in the window when you fire.']],
+    fixes:['Lock your wrists and keep the gun settled on target through the whole press.','Level your sight picture before every shot. With the red dot, keep it in the same spot in the window.','Press the trigger straight back and keep your shooting-hand palm relaxed.','Watch the dot lift and come back down after each shot.'],
+    drill:'Dry fire with a coin balanced on the slide. If the coin moves, something moved before the click.',figs:['heel','sight'],vid:'pistol heeling high shots fix'});
+  add([1,2],{pos:'High-right',
+    causes:[['Heeling','Pushing on the back of the grip with the heel of the shooting hand. Charts usually put this high and right for a right-handed shooter.'],['Thumb or finger pressure','Extra squeeze from the shooting-hand thumb can add to the push to the right.']],
+    fixes:['Relax the heel of the shooting hand and keep pressure even.','Let the support hand do most of the gripping. Many instructors teach about 60% support hand, 40% shooting hand.','Pad of the finger on the trigger, pressed straight back.'],
+    drill:'Dry fire watching the dot. It should not jump up or right before the click.',figs:['heel','grip'],vid:'pistol heeling shooting fix'});
+  add([3],{pos:'Right',
+    causes:[['Thumbing','The thumb of your shooting hand pressing against the side of the gun.'],['Trigger finger placement','Charts disagree here. Some say too much finger sends shots right, others say too little. Check where the trigger sits on your finger and test one change at a time.'],['Uneven grip pressure','The support hand pushing the gun sideways as you press.']],
+    fixes:['Keep both thumbs pointing forward along the frame and relaxed.','Center the pad of the finger on the trigger and press straight back, not sideways.','Make both hands press evenly, with no side-to-side shove.'],
+    drill:'Dry fire with a coin on the slide and watch the dot. It should not slide right as you press.',figs:['finger','grip'],vid:'pistol trigger finger placement',dispute:true});
+  add([4,5],{pos:'Low-right',
+    causes:[['Lobstering','Gripping tighter and tighter as the trigger comes back. It is often called out around the 3 to 5 o’clock area.'],['Anticipating recoil','Pushing the muzzle down a little just before the shot adds to the low part.']],
+    fixes:['Set your grip pressure before the shot and keep it exactly the same through the press.','Move only the trigger finger when the shot breaks.','Slow down and fire one deliberate shot at a time.'],
+    drill:'Dry fire slowly. Only the trigger finger should move, and the dot should not dip.',figs:['lob','coin'],vid:'pistol grip tightening lobstering fix'});
+  add([6],{pos:'Low',
+    causes:[['Dipping','Breaking the wrist or pushing the muzzle down at the moment of the shot, in anticipation of recoil.'],['Sight picture','Front sight or red dot sitting low when the shot breaks.']],
+    fixes:['Ball and dummy drill: have a friend load a mix of live rounds and snap caps so you cannot predict the shot.','Slow down and fire one deliberate shot at a time.','Follow through: hold the trigger back and watch the sights lift and settle.','If recoil is the issue, try a lighter-recoiling load while you rebuild the habit.'],
+    drill:'Ball and dummy drill, then dry fire with a coin on the slide.',figs:['ball','coin'],vid:'ball and dummy drill pistol'});
+  add([7,8],{pos:'Low-left',
+    causes:[['Jerking or slapping the trigger','Yanking the trigger and clenching the hand, usually while bracing for recoil. This is the classic low-left cause for a right-handed shooter.'],['Anticipating recoil','Dipping the muzzle just before the shot makes the low part of low-left.']],
+    fixes:['Pad of the finger on the trigger, pressed straight back and smooth.','Keep your other fingers still while the trigger finger moves.','Use the ball and dummy drill. The dummy round shows the flinch right away.','Test: point a finger gun, squeeze your lower fingers and thumb, and watch whether the trigger finger moves.'],
+    drill:'Dry fire with a coin on the slide. If it tips, your hand is squeezing.',figs:['ball','coin'],vid:'pistol trigger jerk flinch ball and dummy'});
+  add([9],{pos:'Left',
+    causes:[['Trigger finger placement','Charts disagree: some blame too much finger across the trigger, others too little. Either way the press is dragging the gun sideways.'],['Sights not centered','Front sight off-center in the rear notch, or with a red dot, head and dot not lined up the same each shot.'],['Uneven hand pressure','One hand pushing harder than the other.']],
+    fixes:['Put the pad of your index finger centered on the trigger.','Press straight back toward the rear of the gun.','Set up the same sight picture and head position every shot.','Keep grip pressure even in both hands.'],
+    drill:'Dry fire and check the finger position before every press. Change only one thing at a time.',figs:['finger','sight'],vid:'pistol trigger finger placement',dispute:true});
+  add([10,11],{pos:'High-left',
+    causes:[['Riding the recoil','Flipping the muzzle up before the recoil arrives, as if to meet it.'],['Anticipation','Tensing up for the shot. Several sources put this around 11 o’clock for a right-handed shooter.']],
+    fixes:['Slow down and let the shot surprise you.','Use the ball and dummy drill. A dummy round shows if the muzzle jumps early.','Keep your wrists locked and relaxed, thumbs forward.','Follow through and keep your eyes on the dot through the shot.'],
+    drill:'Dry fire and watch for the dot pulling up and left as you press.',figs:['ball','grip'],vid:'pistol anticipating recoil high left'});
+})();
+var SCATTER={pos:'Scattered',
+  causes:[['Eyes on the target','Looking at the target instead of the front sight or dot is a very common cause of loose groups.'],['No follow-through','Letting off the trigger or relaxing the instant the shot breaks.'],['Flinch or inconsistent grip','A flinch that comes and goes, or a grip that is different every shot.']],
+  fixes:['Focus on the dot or front sight, and let the target go soft.','Slow down: one deliberate shot every few seconds.','Build the same grip every time: high on the backstrap, thumbs forward.','Shoot closer, 10 to 15 feet, until the group tightens.','A scattered group often means fundamentals. A good coach is worth it.'],
+  drill:'Ball and dummy drill to find the flinch.',figs:['sight','ball','grip'],vid:'pistol fundamentals sight focus follow through'};
+var CENTERED={pos:'Centered',
+  causes:[['Good news','Your group sits near the center. Work on making it smaller.']],
+  fixes:['Keep a slow, steady pace.','Focus on follow through after every shot.','Keep your sight picture identical from shot to shot.'],
+  drill:'Shoot 5-shot groups and watch your progress in History.',figs:['sight'],vid:'pistol follow through tighten groups'};
+
+/* ---------- little animated diagrams (drawn here, work offline) ---------- */
+var FIGCAP={
+  rise:'Muzzle lifts as the shot breaks',dip:'Muzzle dips as the shot breaks',heel:'Heeling: heel of the hand pushes, muzzle lifts',
+  lob:'Lobstering: grip tightens as you press',yawL:'Gun pulls left during the press',yawR:'Gun pulls right during the press',
+  finger:'Finger on the trigger: use the pad',coin:'Coin drill: left stays, right tips',ball:'Ball and dummy: a dummy round shows the flinch',
+  sight:'Sharp dot, soft target',grip:'Both thumbs forward, hands even'
 };
-var SCATTER={pos:'Scattered',cause:'No steady drift. Usually the grip changes from shot to shot, or a flinch comes and goes.',
-  fixes:['Slow down: one deliberate shot every few seconds.','Build the same grip every time: high on the backstrap, thumbs forward.','Shoot closer, 10 to 15 feet, until the group tightens.'],drill:'Ball and dummy drill to find the flinch.'};
-var CENTERED={pos:'Centered',cause:'Your group sits near the center. Work on making it smaller.',
-  fixes:['Keep a slow, steady pace.','Focus on follow through after every shot.','Keep your sight picture identical from shot to shot.'],drill:'Shoot 5-shot groups and watch the trend in History.'};
+var PISTOL='<g class="f-gun"><rect x="20" y="24" width="124" height="22" rx="5"/><rect x="144" y="30" width="9" height="10" rx="2"/><path d="M26 46H112L120 60H88L74 100Q72 104 66 104H42Q36 104 37 98L46 60H26Z"/></g><path class="f-line" d="M88 60Q88 76 102 76Q116 76 116 60"/><rect class="f-dot" x="64" y="17" width="22" height="7" rx="3"/>';
+function rot(a,cx,cy,inner){return '<g><animateTransform attributeName="transform" type="rotate" values="0 '+cx+' '+cy+';'+a+' '+cx+' '+cy+';'+a+' '+cx+' '+cy+';0 '+cx+' '+cy+';0 '+cx+' '+cy+'" keyTimes="0;.22;.5;.72;1" dur="2.6s" repeatCount="indefinite"/>'+inner+'</g>'}
+function arrow(x1,y1,x2,y2,cls){
+  var a=Math.atan2(y2-y1,x2-x1),h=7,p1=(x2-h*Math.cos(a-0.5)).toFixed(1)+','+(y2-h*Math.sin(a-0.5)).toFixed(1),p2=(x2-h*Math.cos(a+0.5)).toFixed(1)+','+(y2-h*Math.sin(a+0.5)).toFixed(1);
+  return '<path class="f-arrow '+cls+'" d="M'+x1+' '+y1+'L'+x2+' '+y2+'"/><path class="f-arrow '+cls+'" d="M'+p1+'L'+x2+' '+y2+'L'+p2+'"/>';
+}
+function figSvg(k){
+  var s='',vb='0 0 200 120';
+  var ghost='<g class="f-ghost">'+PISTOL+'</g>';
+  if(k==='rise')s=ghost+rot(-10,70,84,PISTOL)+arrow(172,44,172,12,'f-bad');
+  else if(k==='dip')s=ghost+rot(10,70,84,PISTOL)+arrow(172,26,172,58,'f-bad');
+  else if(k==='heel')s=ghost+rot(-10,70,84,PISTOL)+'<ellipse class="f-skin pulse" cx="30" cy="100" rx="13" ry="9"/>'+arrow(10,116,30,100,'f-bad')+arrow(172,44,172,12,'f-bad');
+  else if(k==='lob')s=PISTOL+'<g class="pulse">'+arrow(6,84,34,84,'f-bad')+arrow(96,84,68,84,'f-bad')+'</g>';
+  else if(k==='yawL'||k==='yawR'){
+    var sg=k==='yawL'?-1:1,top='<g class="f-gun"><rect x="91" y="14" width="18" height="72" rx="5"/><rect x="94" y="86" width="12" height="26" rx="3"/></g><rect class="f-dot" x="95" y="30" width="10" height="6" rx="2"/>';
+    s='<path class="f-aim" d="M100 112V0"/>'+rot(sg*9,100,108,top)+arrow(100+sg*30,26,100+sg*58,26,'f-bad');
+  }
+  else if(k==='finger'){
+    [[36,'Tip',0],[50,'Pad',1],[62,'Joint',0]].forEach(function(f,i){
+      var ox=i*66+2;
+      s+='<rect class="f-gun" x="'+(ox+34)+'" y="26" width="6" height="40" rx="3"/>';
+      s+='<rect class="f-skin'+(f[2]?' pulse':'')+'" x="'+ox+'" y="40" width="'+f[0]+'" height="18" rx="9"/>';
+      s+='<path class="f-crease" d="M'+(ox+f[0]-30)+' 43V55"/>';
+      s+='<text class="f-txt'+(f[2]?' f-ok':'')+'" x="'+(ox+30)+'" y="92" text-anchor="middle">'+f[1]+(f[2]?' ✓':'')+'</text>';
+    });
+  }
+  else if(k==='coin'){
+    var small=function(dx,bad){
+      var g='<g transform="translate('+dx+' 22) scale(.6)">';
+      var gun=PISTOL+'<ellipse class="f-coin" cx="75" cy="12" rx="11" ry="4"/>';
+      if(bad)g+='<g><animateTransform attributeName="transform" type="rotate" values="0 70 84;9 70 84;9 70 84;0 70 84;0 70 84" keyTimes="0;.2;.55;.7;1" dur="2.6s" repeatCount="indefinite"/>'+PISTOL+'<ellipse class="f-coin" cx="75" cy="12" rx="11" ry="4"><animate attributeName="cy" values="12;12;12;60;60" keyTimes="0;.2;.3;.6;1" dur="2.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;1;0;0" keyTimes="0;.2;.3;.6;1" dur="2.6s" repeatCount="indefinite"/></ellipse></g>';
+      else g+=gun;
+      return g+'</g>';
+    };
+    s=small(0,false)+small(100,true)+'<text class="f-txt f-ok" x="50" y="112" text-anchor="middle">Steady ✓</text><text class="f-txt" x="150" y="112" text-anchor="middle">Squeezing</text>';
+  }
+  else if(k==='ball'){
+    s='<rect class="f-mag" x="10" y="14" width="46" height="70" rx="8"/>';
+    [[33,26,0],[33,46,1],[33,66,0]].forEach(function(r){s+='<rect class="'+(r[2]?'f-dummy':'f-round')+'" x="22" y="'+(r[1]-8)+'" width="22" height="14" rx="5"/>'});
+    s+='<text class="f-txt" x="33" y="104" text-anchor="middle">Mixed mag</text>';
+    s+=arrow(66,50,98,50,'f-arrow-n');
+    s+='<g transform="translate(104 8) scale(.52)">'+PISTOL.replace('class="f-dot"','class="f-dot pulse"')+'</g>';
+    s+='<text class="f-txt" x="148" y="104" text-anchor="middle">Dummy = click</text>';
+    s+='<text class="f-txt f-ok" x="170" y="22" text-anchor="middle">dot stays ✓</text>';
+  }
+  else if(k==='sight'){
+    s='<ellipse class="f-eye" cx="26" cy="60" rx="20" ry="12"/><circle class="f-gun" cx="30" cy="60" r="6"/>';
+    s+='<rect class="f-win" x="66" y="34" width="46" height="52" rx="8"/><circle class="f-dot" cx="89" cy="60" r="6"/>';
+    s+='<g filter="url(#fblur)" opacity=".85"><circle class="f-tg" cx="160" cy="60" r="30"/><circle class="f-tg" cx="160" cy="60" r="19"/><circle class="f-tg" cx="160" cy="60" r="8"/></g>';
+    s+='<defs><filter id="fblur"><feGaussianBlur stdDeviation="2.4"/></filter></defs>';
+  }
+  else if(k==='grip'){
+    s='<rect class="f-gun" x="92" y="10" width="16" height="84" rx="5"/>';
+    s+='<path class="f-skin" d="M58 70Q58 52 76 56L92 62V110H66Q58 110 58 100Z"/><path class="f-skin" d="M142 80Q142 64 124 66L108 70V112H134Q142 112 142 104Z"/>';
+    s+='<ellipse class="f-skin pulse" cx="86" cy="44" rx="6" ry="20"/><ellipse class="f-skin pulse" cx="114" cy="48" rx="6" ry="20"/>';
+    s+=arrow(70,26,70,6,'f-arrow-n')+arrow(130,26,130,6,'f-arrow-n');
+  }
+  return '<svg viewBox="'+vb+'" role="img" aria-label="'+FIGCAP[k]+'">'+s+'</svg>';
+}
+function figsFor(sel,data){
+  var h=sel.kind==='dir'?sel.hour:0,out=[];
+  if(h){
+    var hasHeel=data.figs.indexOf('heel')>=0;
+    if([10,11,12,1,2].indexOf(h)>=0&&!hasHeel)out.push('rise');
+    if([4,5,6,7,8].indexOf(h)>=0)out.push('dip');
+    if([1,2,3,4,5].indexOf(h)>=0)out.push('yawR');
+    else if([7,8,9,10,11].indexOf(h)>=0)out.push('yawL');
+  }
+  data.figs.forEach(function(f){if(out.indexOf(f)<0)out.push(f)});
+  return out.slice(0,5);
+}
 
 function cleanSession(r){
   if(!r||typeof r!=='object')return null;
@@ -660,10 +791,20 @@ function renderFix(){
   }else{data=sel.kind==='scatter'?SCATTER:CENTERED;title=data.pos}
   if(sel.auto){var t=el('span','tag','From your current target');box.appendChild(t)}
   var h2=el('h2',null,title);if(sel.auto)h2.style.marginTop='8px';box.appendChild(h2);
-  box.appendChild(el('p',null,data.cause));
+  box.appendChild(el('p','hint','Likely causes')).style.marginTop='10px';
+  var cl=el('ul');data.causes.forEach(function(c){var li=el('li');li.appendChild(el('b',null,c[0]+'. '));li.appendChild(document.createTextNode(c[1]));cl.appendChild(li)});box.appendChild(cl);
+  if(data.dispute)box.appendChild(el('p','hint','Heads up: published charts disagree about this one, so treat it as a starting point and test it.'));
+  var fg=figsFor(sel,data);
+  if(fg.length){
+    var gd=el('div','figs');
+    fg.forEach(function(k){var f=el('figure','fig');f.insertAdjacentHTML('beforeend',figSvg(k));f.appendChild(el('figcaption',null,FIGCAP[k]));gd.appendChild(f)});
+    box.appendChild(gd);
+    try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)gd.querySelectorAll('svg').forEach(function(v){if(v.pauseAnimations)v.pauseAnimations()})}catch(e){}
+  }
   box.appendChild(el('p','hint','Try this')).style.marginTop='12px';
   var ul=el('ul');data.fixes.forEach(function(f){ul.appendChild(el('li',null,f))});box.appendChild(ul);
   var dr=el('div','drill');dr.appendChild(el('b',null,'Drill. '));dr.appendChild(document.createTextNode(data.drill));box.appendChild(dr);
+  if(data.vid){var va=el('a','btn vidlink','Search videos for this');va.href='https://www.youtube.com/results?search_query='+encodeURIComponent(data.vid);va.target='_blank';va.rel='noopener noreferrer';box.appendChild(va);box.appendChild(el('p','hint','Opens a video search in your browser (needs internet). I have not vetted any one video, so pick a coach you trust.')).style.marginTop='6px'}
   if(S.hand==='L'&&sel.kind==='dir')box.appendChild(el('p','hint','Advice is mirrored for left-handed shooters.')).style.marginTop='10px';
 }
 
@@ -2295,7 +2436,7 @@ function fitStages(){
   applyStageZoom();
   var ls=$('#lvstage');if(ls)ls.style.width='min(100%,'+((vhUnit()-4)*L.aspect).toFixed(2)+'vh)';
 }
-var OFFREADY=false,APPV='v14';
+var OFFREADY=false,APPV='v15';
 function netStatus(){
   var sl=$('#subline');if(!sl)return;
   sl.textContent=(navigator.onLine===false?'Offline mode':'Online')+(OFFREADY?' · works offline':' · Holiday range')+' · '+APPV;
