@@ -274,6 +274,12 @@ datalist{display:none}
 .vidlink{display:inline-flex; align-items:center; text-decoration:none; margin-top:10px}
 #fixtrust details+details{margin-top:10px}
 #fixtrust li{margin:6px 0}
+.tag.exp{background:var(--accent); color:var(--accent-ink); letter-spacing:.06em}
+.zdiag{width:120px; height:120px; display:block}
+.top .seg{display:flex; overflow-x:auto; scrollbar-width:none}
+.top .seg::-webkit-scrollbar{display:none}
+.top .seg button{padding-inline:8px; font-size:13px; white-space:nowrap; flex:1 0 auto}
+@media (max-width:380px){.top .seg{padding:3px; gap:0}.top .seg button{padding-inline:3px; font-size:11.5px; min-height:38px}}
 </style>
 </head>
 <body>
@@ -288,6 +294,7 @@ datalist{display:none}
       <button role="tab" id="tab-live" data-view="live" aria-selected="false">Live</button>
       <button role="tab" id="tab-game" data-view="game" aria-selected="false">Game</button>
       <button role="tab" id="tab-fix" data-view="fix" aria-selected="false">Fix it</button>
+      <button role="tab" id="tab-zero" data-view="zero" aria-selected="false">Zero</button>
       <button role="tab" id="tab-history" data-view="history" aria-selected="false">History</button>
     </div>
     <div class="mag" aria-label="Magazine, 10 rounds">
@@ -298,6 +305,7 @@ datalist{display:none}
 
   <main>
     <section class="view" id="view-target" aria-labelledby="tab-target">
+      <div class="card gamebar" id="zerobar" hidden></div>
       <div class="card gamebar" id="gamebar" hidden></div>
       <div class="row" role="group" aria-label="Target source">
         <button class="chip" id="src-drawn" aria-pressed="true">Practice target</button>
@@ -375,6 +383,8 @@ datalist{display:none}
     </section>
 
     <section class="view" id="view-game" aria-labelledby="tab-game" hidden></section>
+
+    <section class="view" id="view-zero" aria-labelledby="tab-zero" hidden></section>
 
     <section class="view" id="view-fix" aria-labelledby="tab-fix" hidden>
       <div class="card">
@@ -706,6 +716,7 @@ function renderTarget(){
   $('#check').hidden=!sampleFn||!S.shots.length||S.example;
   renderReview();
   renderRing();
+  renderZeroBar();
   renderMag();
   renderGameBar();
   $('#save').textContent=S.editingId?'Update session':'Save session';
@@ -861,10 +872,10 @@ function openSession(rec){
 function setView(v){
   if(S.view==='live'&&v!=='live')lvStopMedia();
   S.view=v;
-  ['target','live','game','fix','history'].forEach(function(n){
+  ['target','live','game','fix','zero','history'].forEach(function(n){
     var on=n===v;$('#view-'+n).hidden=!on;$('#tab-'+n).setAttribute('aria-selected',on);
   });
-  if(v==='target')renderTarget();else if(v==='live')renderLive();else if(v==='fix')renderFix();else if(v==='game')renderGame();else renderHistory();
+  if(v==='target')renderTarget();else if(v==='live')renderLive();else if(v==='fix')renderFix();else if(v==='zero')renderZero();else if(v==='game')renderGame();else renderHistory();
   renderMag();
   window.scrollTo(0,0);
 }
@@ -2044,17 +2055,20 @@ function gDone(box){
 var BKEY='grouptracker.brain';
 var B={n:0,det:0,rem:0,add:0,thr:1,rec:[],spl:0,std:0};
 function numOk(v){return typeof v==='number'&&isFinite(v)}
+function cleanBrain(d){
+  var o={n:0,det:0,rem:0,add:0,thr:1,rec:[],spl:0,std:0};
+  if(!d||typeof d!=='object')return o;
+  o.n=intIn(d.n,0,1e6,0);o.det=intIn(d.det,0,1e7,0);o.rem=intIn(d.rem,0,1e7,0);o.add=intIn(d.add,0,1e7,0);o.spl=intIn(d.spl,0,1e6,0);o.std=intIn(d.std,0,1e6,0);
+  o.thr=numOk(d.thr)&&d.thr>=0.6&&d.thr<=1.6?d.thr:1;
+  o.rec=Array.isArray(d.rec)?d.rec.filter(function(r){return r&&numOk(r.fp)&&numOk(r.fn)}).slice(-12).map(function(r){return {fp:r.fp,fn:r.fn}}):[];
+  return o;
+}
 function bLoad(){
-  try{
-    var d=JSON.parse(localStorage.getItem(BKEY)||'null');
-    if(d&&typeof d==='object'){
-      B.n=d.n|0;B.det=d.det|0;B.rem=d.rem|0;B.add=d.add|0;B.spl=d.spl|0;B.std=d.std|0;
-      B.thr=numOk(d.thr)&&d.thr>=0.6&&d.thr<=1.6?d.thr:1;
-      B.rec=Array.isArray(d.rec)?d.rec.filter(function(r){return r&&numOk(r.fp)&&numOk(r.fn)}).slice(-12):[];
-    }
-  }catch(e){}
+  try{B=cleanBrain(JSON.parse(localStorage.getItem(BKEY)||'null'))}catch(e){B=cleanBrain(null)}
   bApply();
 }
+function bSwitch(key){bSave();BKEY=key;bLoad()}
+function bPeek(key){try{return cleanBrain(JSON.parse(localStorage.getItem(key)||'null'))}catch(e){return cleanBrain(null)}}
 function bSave(){try{localStorage.setItem(BKEY,JSON.stringify(B))}catch(e){}}
 function bApply(){P1.THR=Math.max(12,Math.round(20*B.thr));P1.MIND=Math.round(25*B.thr);TEX_THR=Math.max(6,9*B.thr)}
 function bLearn(finalShots){
@@ -2078,14 +2092,8 @@ function bAccuracy(){
 }
 function renderBrain(){
   var box=$('#brain');if(!box)return;box.textContent='';
-  box.appendChild(el('h2',null,'Scan brain'));
-  var acc=bAccuracy();
-  var t=B.n?'Learned from '+B.n+' scan'+(B.n===1?'':'s')+' you corrected and saved. '+(acc!=null?'Recent hit rate against your corrections: '+acc+'%. ':'')+'Sensitivity is '+(B.thr<0.95?'raised':B.thr>1.05?'lowered':'at the default')+' to match your targets.':'It learns from your fixes. Scan a target, remove wrong dots or add missed ones, then save the session or score the turn, and it adjusts itself.';
-  box.appendChild(el('p','hint',t));
-  if(B.spl||B.std)box.appendChild(el('p','hint','Targets seen: '+B.std+' standard, '+B.spl+' splatter.'));
-  var b=el('button','btn','Reset learning');b.style.marginTop='8px';
-  b.addEventListener('click',function(){B={n:0,det:0,rem:0,add:0,thr:1,rec:[],spl:0,std:0};bApply();bSave();sfx('reset');renderBrain()});
-  box.appendChild(b);
+  brainCard(box,'Scan brain',SBKEY,'Nothing learned yet. Fix a scan (remove false hits or add missed ones) and save the session, and it adjusts to your targets.',function(){
+    try{localStorage.removeItem(SBKEY)}catch(e){}if(BKEY===SBKEY)bLoad();renderBrain()});
 }
 
 /* ---------- gear & ammo log, game results, backup ---------- */
@@ -2201,7 +2209,7 @@ function renderLeaderboard(){
 
 /* backup: one file with everything, merged on restore so nothing is lost */
 function backupText(){
-  return JSON.stringify({app:'group-tracker',v:1,ts:Date.now(),hand:S.hand,sessions:S.sessions,gear:GEAR,games:GAMES,brain:B});
+  return JSON.stringify({app:'group-tracker',v:1,ts:Date.now(),hand:S.hand,sessions:S.sessions,gear:GEAR,games:GAMES,brain:bPeek(SBKEY),zbrain:bPeek(ZBKEY),zero:ZR});
 }
 function backupRestore(text){
   var d;
@@ -2222,8 +2230,19 @@ function backupRestore(text){
   gs.forEach(function(x){if(!gk[x.ts+':'+x.count]){GAMES.push(x);gk[x.ts+':'+x.count]=1}});
   GAMES=GAMES.sort(function(a,b){return a.ts-b.ts}).slice(-100);
   if(d.hand==='L'||d.hand==='R')S.hand=d.hand;
-  if(d.brain&&typeof d.brain==='object'&&(d.brain.n|0)>B.n){
-    try{localStorage.setItem(BKEY,JSON.stringify(d.brain));bLoad()}catch(e){}
+  [['brain',SBKEY],['zbrain',ZBKEY]].forEach(function(x){
+    if(!d[x[0]]||typeof d[x[0]]!=='object')return;
+    var inb=cleanBrain(d[x[0]]),cur=bPeek(x[1]);
+    if(inb.n>cur.n){try{localStorage.setItem(x[1],JSON.stringify(inb))}catch(e){}}
+  });
+  bLoad();
+  if(d.zero&&typeof d.zero==='object'){
+    var zi=cleanZero(d.zero),zs={};
+    ZR.log.forEach(function(r){zs[r.ts]=1});
+    zi.log.forEach(function(r){if(!zs[r.ts])ZR.log.push(r)});
+    ZR.log=ZR.log.sort(function(a,b){return a.ts-b.ts}).slice(-60);
+    if(zi.gainN>ZR.gainN){ZR.gain=zi.gain;ZR.gainN=zi.gainN}
+    zSave();
   }
   if(!persist()){toast('Storage is full. Nothing was fully restored.');return}
   gearSave();gamesSave();sfx('win');toast('Restored '+added+' session'+(added===1?'':'s'));renderHistory();
@@ -2319,7 +2338,7 @@ function renderRing(){
 }
 
 /* ---------- shot timer ---------- */
-var TM={st:'idle',t0:0,par:0,rand:true,splits:[],final:0,iv:null,wt:null};
+var TM={tok:0,voice:true,st:'idle',t0:0,par:0,rand:true,splits:[],final:0,iv:null,wt:null};
 function tmFmt(ms){return (ms/1000).toFixed(2)}
 function tmTick(){
   var d=$('#tmdisp');if(TM.st!=='run')return;
@@ -2329,17 +2348,24 @@ function tmTick(){
 }
 function tmStart(){
   if(TM.st==='wait'||TM.st==='run')return;
-  TM.splits=[];TM.st='wait';sfx('lock');renderTimer();
-  TM.wt=setTimeout(function(){
-    TM.st='run';TM.t0=Date.now();tone(1900,0.4,'square',0.14);haptic(60);
-    clearInterval(TM.iv);TM.iv=setInterval(tmTick,40);renderTimer();
-  },TM.rand?2000+Math.random()*3000:700);
+  TM.splits=[];TM.st='wait';beepUnlock();renderTimer();
+  var token=++TM.tok;
+  function go(){
+    if(TM.st!=='wait'||token!==TM.tok)return;
+    TM.wt=setTimeout(function(){
+      if(TM.st!=='wait'||token!==TM.tok)return;
+      TM.st='run';TM.t0=Date.now();loudBeep('start');haptic(60);
+      clearInterval(TM.iv);TM.iv=setInterval(tmTick,40);renderTimer();
+    },TM.rand?2000+Math.random()*3000:700);
+  }
+  if(TM.voice)sayStandby(go);else go();
 }
 function tmStop(par){
+  TM.tok++;try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
   clearTimeout(TM.wt);clearInterval(TM.iv);TM.iv=null;
   if(TM.st==='run'){
     TM.final=par?TM.par*1000:Date.now()-TM.t0;
-    if(par){tone(1300,0.18,'square',0.12);tone(1300,0.18,'square',0.12,0.25);haptic([80,40,80])}
+    if(par){loudBeep('par');haptic([80,40,80])}
     TM.st='done';
   }else TM.st='idle';
   renderTimer();
@@ -2351,11 +2377,12 @@ function tmShot(){
 function renderTimer(){
   var box=$('#timercard');if(!box)return;box.textContent='';
   var h=el('h2',null,'Shot timer');box.appendChild(h);
-  box.appendChild(el('p','hint','Beeps to start, then times you. Tap Shot after each round you fire to log splits.'));
+  box.appendChild(el('p','hint','Says Shooter ready, Standby, then a loud high beep like a range timer. Tap Shot after each round you fire to log splits. It cannot hear gunshots.'));
   var s1=seg('Start delay',[{t:'Random 2–5s',v:true},{t:'Quick',v:false}],TM.rand,function(v){TM.rand=v;renderTimer()});
   var s2=seg('Par time',[{t:'No par',v:0},{t:'3s',v:3},{t:'5s',v:5},{t:'10s',v:10},{t:'15s',v:15}],TM.par,function(v){TM.par=v;renderTimer()});
-  s1.style.margin='8px 0';s2.style.marginBottom='10px';
-  if(TM.st==='idle'||TM.st==='done'){box.appendChild(s1);box.appendChild(s2)}
+  var s3=seg('Range voice',[{t:'Voice: Standby',v:true},{t:'Beep only',v:false}],TM.voice,function(v){TM.voice=v;renderTimer()});
+  s1.style.margin='8px 0';s2.style.marginBottom='10px';s3.style.marginBottom='10px';
+  if(TM.st==='idle'||TM.st==='done'){box.appendChild(s1);box.appendChild(s2);box.appendChild(s3)}
   var d=el('div',null,TM.st==='wait'?'Standby…':TM.st==='run'?tmFmt(Date.now()-TM.t0):TM.st==='done'?tmFmt(TM.final):'0.00');
   d.id='tmdisp';d.style.cssText='font:700 48px var(--font-display);font-variant-numeric:tabular-nums;text-align:center;margin:6px 0';
   d.setAttribute('aria-live','off');box.appendChild(d);
@@ -2370,6 +2397,10 @@ function renderTimer(){
     var go=el('button','btn primary grow',TM.st==='done'?'Run again':'Start');go.addEventListener('click',tmStart);row.appendChild(go);
   }
   box.appendChild(row);
+  if(TM.st==='idle'||TM.st==='done'){
+    var tb=el('button','chip','Test the beep (turn the phone volume up)');tb.style.marginTop='10px';
+    tb.addEventListener('click',function(){beepUnlock();setTimeout(function(){loudBeep('start')},150)});box.appendChild(tb);
+  }
   if(TM.splits.length){
     var pl=el('div','pills');pl.style.marginTop='10px';
     TM.splits.forEach(function(t,i){pl.appendChild(el('span','pill',(i+1)+': '+tmFmt(t)+(i?' (+'+tmFmt(t-TM.splits[i-1])+')':'')))});
@@ -2391,18 +2422,270 @@ function gcText(){
 }
 function gcStop(){clearInterval(GC.iv);GC.iv=null;GC.st='off'}
 function gcStart(){
-  gcStop();GC.st='run';GC.end=Date.now()+G.limit*1000;sfx('lock');
+  gcStop();GC.st='run';GC.end=Date.now()+G.limit*1000;beepUnlock();
   GC.iv=setInterval(function(){
     var d=$('#gclock');
     if(gcLeft()<=0){
       clearInterval(GC.iv);GC.iv=null;GC.st='over';
-      tone(1000,0.25,'square',0.14);tone(1000,0.25,'square',0.14,0.3);tone(700,0.5,'square',0.14,0.6);haptic([120,60,120,60,200]);
+      loudBeep('par');setTimeout(function(){loudBeep('par')},450);haptic([120,60,120,60,200]);
       if(d){d.textContent=gcText();d.style.color='var(--accent-text)'}
       return;
     }
     if(d)d.textContent=gcText();
   },200);
   if(S.view==='game')renderGame();
+}
+
+/* ---------- loud range beeps (real shot-timer style: high, harsh, full volume) ---------- */
+var BEEP={};
+function wavUrl(freq,dur){
+  var sr=44100,n=Math.round(sr*dur),buf=new ArrayBuffer(44+n*2),v=new DataView(buf),i;
+  function ws(o,t){for(var k=0;k<t.length;k++)v.setUint8(o+k,t.charCodeAt(k))}
+  ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);
+  var fade=Math.round(sr*0.002);
+  for(i=0;i<n;i++){
+    var ph=(i*freq/sr)%1,x=ph<0.5?1:-1,e=Math.min(1,i/fade,(n-i)/fade);
+    v.setInt16(44+i*2,Math.round(x*e*0.98*32767),true);
+  }
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+function beepEl(kind){
+  if(BEEP[kind])return BEEP[kind];
+  try{
+    var a=new Audio(kind==='start'?wavUrl(3000,0.45):wavUrl(3000,0.30));
+    a.preload='auto';a.volume=1;BEEP[kind]=a;return a;
+  }catch(e){return null}
+}
+/* phones only let a page play sound after a tap, so quietly prepare both beeps inside the Start tap */
+function beepUnlock(){
+  ['start','par'].forEach(function(k){
+    var a=beepEl(k);if(!a)return;
+    try{a.muted=true;var p=a.play();var done=function(){try{a.pause();a.currentTime=0;a.muted=false}catch(e){}};
+      if(p&&p.then)p.then(done,function(){a.muted=false});else done()}catch(e){}
+  });
+}
+function loudBeep(kind){
+  var a=beepEl(kind);
+  try{
+    if(!a)throw 0;
+    a.muted=false;a.volume=1;a.currentTime=0;
+    var p=a.play();
+    if(p&&p.catch)p.catch(function(){tone(3000,kind==='start'?0.45:0.3,'square',0.5)});
+  }catch(e){tone(3000,kind==='start'?0.45:0.3,'square',0.5)}
+}
+function sayStandby(cb){
+  var done=false;function go(){if(!done){done=true;cb()}}
+  try{
+    var ss=window.speechSynthesis;if(!ss||!window.SpeechSynthesisUtterance){go();return}
+    ss.cancel();
+    var u=new SpeechSynthesisUtterance('Shooter ready. Standby.');u.rate=0.95;u.volume=1;u.lang='en-US';
+    u.onend=go;u.onerror=go;ss.speak(u);setTimeout(go,4200);
+  }catch(e){go()}
+}
+
+/* ---------- red dot zero (experimental) ---------- */
+var ZKEY='grouptracker.zero',ZBKEY='grouptracker.zerobrain',SBKEY='grouptracker.brain';
+var ZR=null;
+function cleanZero(d){
+  var o={dist:25,click:1,width:8.5,gain:1,gainN:0,pending:null,log:[]};
+  if(!d||typeof d!=='object')return o;
+  if([7,10,15,25].indexOf(d.dist)>=0)o.dist=d.dist;
+  if([0.5,1,2].indexOf(d.click)>=0)o.click=d.click;
+  if(numOk(d.width)&&d.width>=2&&d.width<=60)o.width=d.width;
+  if(numOk(d.gain)&&d.gain>=0.5&&d.gain<=1.6)o.gain=d.gain;
+  o.gainN=intIn(d.gainN,0,999,0);
+  var p=d.pending;
+  if(p&&typeof p==='object'&&numOk(p.ts)&&numOk(p.dx)&&numOk(p.dy)&&numOk(p.cx)&&numOk(p.cy)&&numOk(p.ipc)&&numOk(p.sig)&&p.ipc>0)
+    o.pending={ts:p.ts,dx:p.dx,dy:p.dy,cx:intIn(p.cx,-200,200,0),cy:intIn(p.cy,-200,200,0),ipc:p.ipc,sig:p.sig};
+  if(Array.isArray(d.log))o.log=d.log.slice(-60).map(function(r){
+    if(!r||typeof r!=='object'||!numOk(r.ts)||!numOk(r.dx)||!numOk(r.dy)||!numOk(r.sp))return null;
+    return {ts:r.ts,dist:intIn(r.dist,3,100,25),dx:r.dx,dy:r.dy,sp:r.sp,n:intIn(r.n,1,500,1)};
+  }).filter(Boolean);
+  return o;
+}
+function zLoad(){try{ZR=cleanZero(JSON.parse(localStorage.getItem(ZKEY)||'null'))}catch(e){ZR=cleanZero(null)}}
+function zSave(){try{localStorage.setItem(ZKEY,JSON.stringify(ZR))}catch(e){}}
+function zeroOn(on){
+  on=!!on;if(!!S.zero===on)return;
+  S.zero=on;S.scanFound=null;
+  bSwitch(on?ZBKEY:SBKEY);
+  renderTarget();
+}
+function zNewGroup(){
+  zeroOn(true);
+  S.shots=[];S.maybe=[];S.sel=-1;S.pick=null;S.example=false;S.editingId=null;S.scanFound=null;S.centerSet=false;S.center=[0.5,0.5];S.zoom=1;
+  if(S.mode==='photo')S.img=null;
+  setView('target');
+}
+function zMeasure(){
+  if(S.example||!S.shots.length)return null;
+  var asp=aspectNow(),W=ZR.width,H=W/asp,ex=[],n,mx=0,my=0,sp=0;
+  S.shots.forEach(function(p){for(var h=0;h<(p[2]||1);h++)ex.push(p)});
+  n=ex.length;ex.forEach(function(p){mx+=p[0];my+=p[1]});mx/=n;my/=n;
+  var dx=(mx-S.center[0])*W,dy=(my-S.center[1])*H;
+  ex.forEach(function(p){sp+=Math.hypot((p[0]-mx)*W,(p[1]-my)*H)});sp/=n;
+  var ipc=1.047*ZR.dist/100*ZR.click*ZR.gain;
+  return {n:n,dx:dx,dy:dy,sp:sp,ipc:ipc,cR:-dx/ipc,cU:dy/ipc,sig:Math.round(mx*1e4+my*1.7e4+n*13),
+    needCenter:S.mode==='photo'&&!S.centerSet};
+}
+function zPlan(m){
+  var r=Math.round(m.cR),u=Math.round(m.cU),off=Math.hypot(m.dx,m.dy);
+  var close=(r===0&&u===0)||off<=Math.max(0.35*m.sp,0.6*m.ipc);
+  return {r:close?0:r,u:close?0:u,close:close,off:off};
+}
+function zClicks(n,pos,neg){return n===0?null:(n>0?pos:neg)+' '+Math.abs(n)+' click'+(Math.abs(n)===1?'':'s')}
+function zDiagram(m,plan){
+  var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 120 120');svg.setAttribute('role','img');svg.setAttribute('class','zdiag');
+  var sc=44/Math.max(m.sp*1.6,Math.hypot(m.dx,m.dy)*1.15,0.5);
+  function mk(t,a){var e=document.createElementNS(ns,t);for(var k in a)e.setAttribute(k,a[k]);svg.appendChild(e);return e}
+  [18,34,50].forEach(function(r){mk('circle',{cx:60,cy:60,r:r,fill:'none',stroke:'var(--line)','stroke-width':1.5})});
+  mk('path',{d:'M60 6V114M6 60H114',stroke:'var(--line)','stroke-width':1.5});
+  mk('circle',{cx:60,cy:60,r:5,fill:'var(--accent)'});
+  var gx=Math.max(8,Math.min(112,60+m.dx*sc)),gy=Math.max(8,Math.min(112,60+m.dy*sc));
+  mk('circle',{cx:gx,cy:gy,r:Math.max(4,Math.min(30,m.sp*sc)),fill:'rgba(255,210,63,.35)',stroke:'#ffd23f','stroke-width':2});
+  if(!plan.close&&Math.hypot(gx-60,gy-60)>14){
+    var a=Math.atan2(60-gy,60-gx),x1=gx+Math.cos(a)*9,y1=gy+Math.sin(a)*9,x2=60-Math.cos(a)*9,y2=60-Math.sin(a)*9;
+    mk('path',{d:'M'+x1.toFixed(1)+' '+y1.toFixed(1)+'L'+x2.toFixed(1)+' '+y2.toFixed(1),stroke:'var(--ink)','stroke-width':2.5,'stroke-dasharray':'4 4','stroke-linecap':'round'});
+    mk('path',{d:'M'+(x2-Math.cos(a-0.5)*7).toFixed(1)+' '+(y2-Math.sin(a-0.5)*7).toFixed(1)+'L'+x2.toFixed(1)+' '+y2.toFixed(1)+'L'+(x2-Math.cos(a+0.5)*7).toFixed(1)+' '+(y2-Math.sin(a+0.5)*7).toFixed(1),fill:'none',stroke:'var(--ink)','stroke-width':2.5,'stroke-linecap':'round'});
+  }
+  svg.setAttribute('aria-label','Your group in yellow, aim point in red'+(plan.close?'.':', arrow shows the direction your group needs to move.'));
+  return svg;
+}
+function zApply(m,plan){
+  /* cx: clicks RIGHT (+). cy: clicks UP (+). plan.u is positive when the group is low, which needs UP clicks */
+  ZR.pending={ts:Date.now(),dx:m.dx,dy:m.dy,cx:plan.r,cy:plan.u,ipc:m.ipc,sig:m.sig};
+  zSave();sfx('lock');toast('Saved. Make the adjustment, shoot a new group, then come back.');renderZero();
+}
+function zResult(m){
+  var p=ZR.pending;if(!p)return;
+  if(m.sig===p.sig){toast('That is the same group. Mark a new one first.');sfx('error');return}
+  /* group moves right by cx clicks and up by cy clicks (up means y gets smaller) */
+  var realX=m.dx-p.dx,realY=m.dy-p.dy,num=0,den=0;
+  var expX=p.cx*p.ipc,expY=-p.cy*p.ipc;
+  if(Math.abs(expX)>=0.4){num+=realX*expX;den+=expX*expX}
+  if(Math.abs(expY)>=0.4){num+=realY*expY;den+=expY*expY}
+  var msg;
+  if(den>0){
+    var ratio=Math.max(0.4,Math.min(1.8,num/den)),w=1/(ZR.gainN+2);
+    ZR.gain=Math.max(0.5,Math.min(1.6,ZR.gain*(1+w*(ratio-1))));ZR.gainN++;
+    msg='Your last adjustment moved the group about '+Math.round(ratio*100)+'% of what was expected. Learned your optic’s click size.';
+  }else msg='That adjustment was too small to learn from, but it is logged.';
+  ZR.log.push({ts:Date.now(),dist:ZR.dist,dx:m.dx,dy:m.dy,sp:m.sp,n:m.n});ZR.log=ZR.log.slice(-60);
+  ZR.pending=null;zSave();sfx('win');toast(msg);renderZero();
+}
+function brainCard(box,title,key,note,resetFn){
+  var b;try{b=cleanBrain(JSON.parse(localStorage.getItem(key)||'null'))}catch(e){b=cleanBrain(null)}
+  box.appendChild(el('h2',null,title));
+  var acc=null;
+  if(b.rec.length){var fp=0,fn=0;b.rec.forEach(function(r){fp+=r.fp;fn+=r.fn});acc=Math.max(0,Math.round((1-(fp+fn)/b.rec.length)*100))}
+  var t=b.n?'Learned from '+b.n+' scan'+(b.n===1?'':'s')+' you corrected and saved. '+(acc!=null?'Recent hit rate against your corrections: '+acc+'%. ':'')+'Sensitivity is '+(b.thr<0.95?'raised':b.thr>1.05?'lowered':'at the default')+' to match your targets.':note;
+  box.appendChild(el('p','hint',t));
+  if(b.spl||b.std)box.appendChild(el('p','hint','Targets seen: '+b.std+' standard, '+b.spl+' splatter.'));
+  var r=el('button','btn','Reset learning');r.style.marginTop='8px';r.addEventListener('click',function(){resetFn();sfx('reset')});box.appendChild(r);
+}
+function renderZero(){
+  var box=$('#view-zero');box.textContent='';
+  var c=el('div','card'),tg=el('span','tag exp','EXPERIMENTAL');c.appendChild(tg);
+  var h=el('h2',null,'Red dot zero helper');h.style.marginTop='8px';c.appendChild(h);
+  c.appendChild(el('p',null,'This tool is new and experimental. It turns your group into a suggested number of clicks and learns your optic’s real click size over time. It is an estimate from a photo or taps, not a guarantee. Confirm every change with live fire from a rest, and follow your optic’s manual and the range rules.'));
+  box.appendChild(c);
+
+  var s=el('div','card');s.appendChild(el('h2',null,'Setup'));
+  var d1=seg('Zero distance in yards',[{t:'7 yd',v:7},{t:'10 yd',v:10},{t:'15 yd',v:15},{t:'25 yd',v:25}],ZR.dist,function(v){ZR.dist=v;zSave();renderZero()});
+  d1.style.margin='10px 0';s.appendChild(d1);
+  s.appendChild(el('p','hint','Click value of your optic (check the manual)'));
+  var d2=seg('Click value in MOA',[{t:'½ MOA',v:0.5},{t:'1 MOA',v:1},{t:'2 MOA',v:2}],ZR.click,function(v){ZR.click=v;zSave();renderZero()});
+  d2.style.margin='8px 0';s.appendChild(d2);
+  s.appendChild(el('p','hint','Width of the target area in inches. For a photo, crop to the paper edges and enter the paper width. A letter page is 8.5.'));
+  var wi=el('input','gin');wi.type='number';wi.inputMode='decimal';wi.min=2;wi.max=60;wi.step='0.1';wi.value=String(ZR.width);wi.setAttribute('aria-label','Target width in inches');wi.style.marginTop='8px';
+  wi.addEventListener('change',function(){var v=+wi.value;if(numOk(v)&&v>=2&&v<=60){ZR.width=v;zSave();renderZero()}else{toast('Enter a width from 2 to 60 inches.');wi.value=String(ZR.width)}});
+  s.appendChild(wi);box.appendChild(s);
+
+  var g=el('div','card');g.appendChild(el('h2',null,'Your zero group'));
+  var m=zMeasure();
+  if(!m){
+    g.appendChild(el('p','hint','Shoot 3 to 5 slow shots from a rest, then mark them on the Target tab. Start there with the button below, so the Zero learning stays separate from your normal scans.'));
+  }else if(m.needCenter){
+    g.appendChild(el('p','hint','Tap Set center on the Target tab and tap your aim point first.'));
+  }else if(m.n<3){
+    g.appendChild(el('p','hint','Only '+m.n+' shot'+(m.n===1?'':'s')+' marked. Mark at least 3 for a useful read.'));
+  }else{
+    var plan=zPlan(m),tiles=el('div','stats');tiles.style.margin='10px 0';
+    [['Shots',String(m.n)],['Group size',m.sp.toFixed(2)+' in'],['Per click',m.ipc.toFixed(2)+' in']].forEach(function(x){
+      var t=el('div','stat');t.appendChild(el('small',null,x[0]));t.appendChild(el('strong',null,x[1]));tiles.appendChild(t)});
+    g.appendChild(tiles);
+    var dd=el('div');dd.style.cssText='display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center';
+    dd.appendChild(zDiagram(m,plan));
+    var tx=el('div');
+    var dirTxt=(Math.abs(m.dx)<0.05?'centered side to side':Math.abs(m.dx).toFixed(2)+' in '+(m.dx<0?'left':'right'))+', '+(Math.abs(m.dy)<0.05?'centered up and down':Math.abs(m.dy).toFixed(2)+' in '+(m.dy<0?'high':'low'));
+    tx.appendChild(el('p',null,'Group center is '+dirTxt+' of your aim point.'));
+    dd.appendChild(tx);g.appendChild(dd);
+    if(plan.close){
+      var ok=el('p',null,'Zero looks good. Your group center is inside the noise of the group, so more clicks would just chase shots.');ok.style.cssText='font-weight:600;margin-top:10px';g.appendChild(ok);
+    }else{
+      var lines=[zClicks(plan.u,'Elevation UP','Elevation DOWN'),zClicks(plan.r,'Windage RIGHT','Windage LEFT')].filter(Boolean);
+      var adj=el('div','drill');adj.appendChild(el('b',null,'Suggested: '));adj.appendChild(document.createTextNode(lines.join(' · ')));g.appendChild(adj);
+      if(Math.max(Math.abs(plan.r),Math.abs(plan.u))>20)g.appendChild(el('p','hint','That is a big move. Do about half, then shoot another group.')).style.marginTop='8px';
+      if(m.sp>plan.off)g.appendChild(el('p','hint','Your group is wider than the correction. Try a slower, rested group first, because a wide group can point the wrong way.')).style.marginTop='8px';
+      g.appendChild(el('p','hint','Most optics have arrows that show which way the group moves. Check yours before turning, and make the change, then shoot a new group.')).style.marginTop='8px';
+      var ap=el('button','btn primary','I made this adjustment');ap.style.cssText='width:100%;margin-top:10px';ap.addEventListener('click',function(){zApply(m,plan)});g.appendChild(ap);
+    }
+    if(ZR.pending){
+      var rb=el('button','btn','Use this group as the result of my adjustment');rb.style.cssText='width:100%;margin-top:8px';rb.addEventListener('click',function(){zResult(m)});g.appendChild(rb);
+    }
+  }
+  var rw=el('div','row');rw.style.marginTop='12px';
+  var nb=el('button','btn primary grow','New zero group');nb.addEventListener('click',zNewGroup);rw.appendChild(nb);
+  if(S.zero||m){var ob=el('button','btn grow','Open Target tab');ob.addEventListener('click',function(){setView('target')});rw.appendChild(ob)}
+  g.appendChild(rw);box.appendChild(g);
+
+  if(ZR.pending){
+    var pc=el('div','card');pc.appendChild(el('h2',null,'Waiting for your result'));
+    var cyUp=ZR.pending.cy;
+    var parts=[zClicks(cyUp,'Elevation UP','Elevation DOWN'),zClicks(ZR.pending.cx,'Windage RIGHT','Windage LEFT')].filter(Boolean);
+    pc.appendChild(el('p','hint','You adjusted: '+(parts.join(' · ')||'nothing')+'. Reset the Target tab, mark a fresh group, then tap Use this group as the result above. That is how it learns your real click size.'));
+    var cx=el('button','chip','Cancel this');cx.addEventListener('click',function(){ZR.pending=null;zSave();renderZero()});pc.appendChild(cx);
+    box.appendChild(pc);
+  }
+
+  var lr=el('div','card');lr.appendChild(el('h2',null,'What it has learned'));
+  lr.appendChild(el('p','hint',ZR.gainN?'Your optic moves the group about '+(ZR.gain*ZR.click).toFixed(2)+' MOA per click (you set '+ZR.click+' MOA). Learned from '+ZR.gainN+' adjustment'+(ZR.gainN===1?'':'s')+'.':'Nothing learned about your click size yet. Do an adjustment and report the result, and it will calibrate.'));
+  if(ZR.log.length){
+    var last=ZR.log.slice(-3).reverse().map(function(r){return new Date(r.ts).toLocaleDateString(undefined,{month:'short',day:'numeric'})+' · '+r.dist+' yd · '+Math.hypot(r.dx,r.dy).toFixed(2)+' in off'});
+    lr.appendChild(el('p','hint','Recent groups: '+last.join(' | ')));
+  }
+  var rs=el('button','btn','Reset click learning');rs.style.marginTop='8px';rs.addEventListener('click',function(){ZR.gain=1;ZR.gainN=0;ZR.pending=null;zSave();sfx('reset');renderZero()});
+  lr.appendChild(rs);box.appendChild(lr);
+
+  var bc=el('div','card');
+  brainCard(bc,'Zero scan brain','grouptracker.zerobrain','Separate from your normal Scan brain. When Zero mode is on, it learns from the holes you fix on zeroing targets only.',function(){
+    try{localStorage.removeItem(ZBKEY)}catch(e){}if(BKEY===ZBKEY)bLoad();renderZero()});
+  box.appendChild(bc);
+
+  var hw=el('div','card'),dt=el('details');dt.appendChild(el('summary',null,'How to zero a pistol red dot'));
+  var ul=el('ul');
+  ['Make sure the optic and mount screws are tight, and use the ammo you plan to shoot.','Shoot from a rest or bag. Sources differ on distance: Brownells calls 25 yards ideal, SIG Sauer Academy teaches 15, and 10 to 25 is a common range for 9mm. Pick one and stay with it.','Fire a slow 3 to 5 shot group, with a clean press and a steady sight picture.','Move the group toward your aim point. Most optics turn the dial in the direction you want the group to go, but check your arrows.','Shoot another group to confirm. Make smaller changes as you get close, and do not chase single shots.','The first cold shot can land a little differently. Wind will blur a zero, so move closer or wait.','The math: 1 MOA is about 1.05 inches at 100 yards, so about 0.26 in at 25 yards and 0.16 in at 15 yards. A 1 MOA click moves the group that far.'].forEach(function(t){ul.appendChild(el('li',null,t))});
+  dt.appendChild(ul);
+  var src=el('p','hint');src.appendChild(document.createTextNode('Written in my own words from '));
+  [['Brownells','https://www.brownells.com/the-trigger-times/tips--tricks/tech-tips/how-to-zero-a-handgun-optic/'],['SIG Sauer','https://www.sigsauer.com/blog/how-to-zero-a-red-dot-sight-on-a-pistol']].forEach(function(x,i){
+    if(i)src.appendChild(document.createTextNode(' and '));var a=el('a',null,x[0]);a.href=x[1];a.target='_blank';a.rel='noopener noreferrer';src.appendChild(a)});
+  src.appendChild(document.createTextNode('.'));dt.appendChild(src);
+  hw.appendChild(dt);box.appendChild(hw);
+  renderMag();
+}
+function renderZeroBar(){
+  var b=$('#zerobar');if(!b)return;
+  if(!S.zero){b.hidden=true;return}
+  b.hidden=false;b.textContent='';
+  var t=el('div','gbar-t'),l=el('div');
+  l.appendChild(el('b',null,'Zero mode · experimental'));
+  l.appendChild(el('div','hint','Scans here teach the Zero brain, not your normal one.'));
+  var r=el('div','row');
+  var z=el('button','btn primary','Zero tab');z.addEventListener('click',function(){setView('zero')});
+  var x=el('button','btn','Exit');x.addEventListener('click',function(){zeroOn(false);sfx('tap')});
+  r.appendChild(z);r.appendChild(x);t.appendChild(l);t.appendChild(r);b.appendChild(t);
 }
 
 /* ---------- theme: auto / light / dark ---------- */
@@ -2436,13 +2719,13 @@ function fitStages(){
   applyStageZoom();
   var ls=$('#lvstage');if(ls)ls.style.width='min(100%,'+((vhUnit()-4)*L.aspect).toFixed(2)+'vh)';
 }
-var OFFREADY=false,APPV='v15';
+var OFFREADY=false,APPV='v16';
 function netStatus(){
   var sl=$('#subline');if(!sl)return;
   sl.textContent=(navigator.onLine===false?'Offline mode':'Online')+(OFFREADY?' · works offline':' · Holiday range')+' · '+APPV;
 }
 function init(){
-  load();gLoad();bLoad();gearLoad();gamesLoad();themeInit();renderTimer();
+  load();gLoad();bLoad();gearLoad();gamesLoad();zLoad();themeInit();renderTimer();
   var rzT=null;
   function onResize(){clearTimeout(rzT);rzT=setTimeout(fitStages,150)}
   window.addEventListener('resize',onResize);window.addEventListener('orientationchange',onResize);
@@ -2454,7 +2737,7 @@ function init(){
     var b=this;
     if(!wipeArm){wipeArm=true;b.textContent='Tap again to erase';b.className='btn warn grow';clearTimeout(wipeT);wipeT=setTimeout(function(){wipeArm=false;b.textContent='Clear all saved data';b.className='btn grow'},3000);return}
     wipeArm=false;clearTimeout(wipeT);b.textContent='Clear all saved data';b.className='btn grow';
-    S.sessions=[];persist();GEAR.log=[];gearSave();GAMES=[];gamesSave();B={n:0,det:0,rem:0,add:0,thr:1,rec:[],spl:0,std:0};bApply();bSave();
+    S.sessions=[];persist();GEAR.log=[];gearSave();GAMES=[];gamesSave();try{localStorage.removeItem(SBKEY);localStorage.removeItem(ZBKEY);localStorage.removeItem(ZKEY)}catch(e){}ZR=cleanZero(null);bLoad();
     sfx('reset');renderHistory();toast('All saved data erased');
   });
   document.querySelectorAll('[data-view]').forEach(function(b){b.addEventListener('click',function(){setView(b.dataset.view)})});
