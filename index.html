@@ -280,6 +280,24 @@ datalist{display:none}
 .top .seg::-webkit-scrollbar{display:none}
 .top .seg button{padding-inline:8px; font-size:13px; white-space:nowrap; flex:1 0 auto}
 @media (max-width:380px){.top .seg{padding:3px; gap:0}.top .seg button{padding-inline:3px; font-size:11.5px; min-height:38px}}
+.vertag{background:none; border:0; padding:0; margin:0; font:inherit; color:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
+.vertag.new::after{content:" ●"; color:#ffd23f}
+#patchcard h3{font-size:15px}
+#wind{position:fixed; z-index:30; display:flex; flex-direction:column; gap:8px; pointer-events:none; max-width:calc(100vw - 20px)}
+#wind>*{pointer-events:auto}
+#wind.free{align-items:flex-start}
+#wind.br{right:max(10px,env(safe-area-inset-right,0px)); bottom:max(14px,env(safe-area-inset-bottom,0px)); align-items:flex-end}
+#wind.bl{left:max(10px,env(safe-area-inset-left,0px)); bottom:max(14px,env(safe-area-inset-bottom,0px)); align-items:flex-start}
+#wind.tr{right:max(10px,env(safe-area-inset-right,0px)); top:max(10px,env(safe-area-inset-top,0px)); align-items:flex-end; flex-direction:column-reverse}
+#wind.tl{left:max(10px,env(safe-area-inset-left,0px)); top:max(10px,env(safe-area-inset-top,0px)); align-items:flex-start; flex-direction:column-reverse}
+.wdial{display:block; border-radius:50%; border:1.5px solid rgba(255,255,255,.4); background:rgba(10,16,6,.28); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); touch-action:none; box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.wpanel{width:min(300px,calc(100vw - 20px)); max-height:60vh; overflow:auto; background:rgba(14,22,10,.95); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#f2f0df; border:1.5px solid rgba(255,255,255,.28); border-radius:24px; padding:12px; box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.wpanel .hint{color:#cfd6bb}
+.wpanel summary{cursor:pointer; font-weight:600}
+.wrow{display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:8px}
+.wbtn{min-width:40px; min-height:40px; border-radius:999px; border:1.5px solid rgba(255,255,255,.4); background:rgba(255,255,255,.14); color:#f2f0df; font:700 16px var(--font-body); cursor:pointer}
+.wbtn.on{background:#ffd23f; color:#1a2311; border-color:#ffd23f}
+#wind>button.wbtn{background:rgba(10,16,6,.55); width:44px; height:44px}
 </style>
 </head>
 <body>
@@ -341,6 +359,7 @@ datalist{display:none}
       <div class="card" id="stats"></div>
       <div class="card" id="ringcard" hidden></div>
       <div class="card" id="timercard"></div>
+      <div class="card" id="rangecard"></div>
       <div class="card" id="review" hidden></div>
       <div class="row">
         <button class="btn grow" id="undo">Undo</button>
@@ -442,6 +461,7 @@ datalist{display:none}
       <div class="card" id="lbcard"></div>
       <div class="card" id="gearcard"></div>
       <div class="card" id="backupcard"></div>
+      <div class="card" id="patchcard"></div>
       <div id="list" class="view"></div>
       <div class="row" id="hist-actions">
         <button class="btn grow" id="export" hidden>Export CSV</button>
@@ -717,6 +737,7 @@ function renderTarget(){
   renderReview();
   renderRing();
   renderZeroBar();
+  if(!document.activeElement||!$('#rangecard').contains(document.activeElement))renderRange();
   renderMag();
   renderGameBar();
   $('#save').textContent=S.editingId?'Update session':'Save session';
@@ -830,7 +851,7 @@ function miniFor(rec){
   return m;
 }
 function renderHistory(){
-  renderTrend();renderLeaderboard();renderGear();renderBackup();
+  renderTrend();renderLeaderboard();renderGear();renderBackup();renderPatch();
   var list=$('#list');list.textContent='';
   var sorted=S.sessions.slice().sort(function(a,b){return b.ts-a.ts});
   $('#export').hidden=!sorted.length;$('#wipe').hidden=!sorted.length&&!B.n&&!GEAR.log.length&&!GAMES.length;renderBrain();
@@ -905,6 +926,7 @@ function renderMag(){
   var label='Mag '+mag+' · '+inMag+'/10';
   if(n>10)label+=' · '+n+' total';
   if(inMag===10)label='Mag '+mag+' full'+(n>10?' · '+n+' total':'');
+  if(rdTotal())label+=' · Day '+rdTotal();
   $('#maglabel').textContent=label;
 }
 
@@ -1354,7 +1376,8 @@ function scanPhoto(){
       }).map(function(c){return [c.x,c.y]});
       scanBusy=false;
       if(!found.length&&!maybe.length){sfx('error');toast('No holes found. Tap them yourself, or retake the photo.');renderTarget();return}
-      S.shots=found.map(function(f){return [f.x,f.y]});S.maybe=maybe;S.scanFound=S.shots.map(function(q){return q.slice()});
+      var prevN=S.example?0:roundsOf(S.shots);
+      S.shots=found.map(function(f){return [f.x,f.y]});S.maybe=maybe;rdAdd(roundsOf(S.shots)-prevN);S.scanFound=S.shots.map(function(q){return q.slice()});
       if(spl&&spl.isSplatter&&spl.shots.length)B.spl++;else B.std++;bSave();haptic(25);S.example=false;S.pick=null;S.sel=-1;S.tool='shot';
       sfx('found');
       var bl=currentBull(),bh=0,bn=0;
@@ -1404,10 +1427,10 @@ function renderReview(){
       x.addEventListener('click',onX);t.appendChild(x);parent.appendChild(t);
     }
     S.shots.forEach(function(p,i){
-      tile(p,String(i+1),function(){S.shots.splice(i,1);verifyMsg=null;sfx('remove');renderTarget()},null,grid);
+      tile(p,String(i+1),function(){rdAdd(-(p[2]||1));S.shots.splice(i,1);verifyMsg=null;sfx('remove');renderTarget()},null,grid);
     });
     if(mgrid)S.maybe.forEach(function(p,i){
-      tile(p,'?',function(){S.maybe.splice(i,1);sfx('remove');renderTarget()},function(){var m=S.maybe.splice(i,1)[0];S.shots.push(m);markSound(m,S.shots.length);renderTarget()},mgrid,'mb');
+      tile(p,'?',function(){S.maybe.splice(i,1);sfx('remove');renderTarget()},function(){var m=S.maybe.splice(i,1)[0];S.shots.push(m);rdAdd(1);markSound(m,S.shots.length);renderTarget()},mgrid,'mb');
     });
   });
 }
@@ -1458,7 +1481,7 @@ function claudeCheck(){
           apply:(bad.length||extra.length)?function(){
             var keep=S.shots.filter(function(p,i){return bad.indexOf(i+1)<0});
             extra.forEach(function(u){keep.push([clamp(u.x),clamp(u.y)])});
-            S.shots=keep;
+            rdAdd(roundsOf(keep)-roundsOf(S.shots));S.shots=keep;
           }:null};
         renderTarget();
       },function(e){
@@ -1642,6 +1665,7 @@ function lvToggle(){
 function lvSend(){
   if(!L.refImg||!L.shots.length)return;
   var shots=L.shots.map(function(p){return p.slice()}),img=L.refImg,asp=L.aspect;
+  rdAdd(roundsOf(shots));
   lvReset();
   S.mode='photo';S.img=img;S.aspect=asp;S.shots=shots;S.maybe=[];S.center=[0.5,0.5];S.tool='center';S.zoom=1;S.example=false;S.editingId=null;S.pick=null;
   setView('target');
@@ -2688,6 +2712,332 @@ function renderZeroBar(){
   r.appendChild(z);r.appendChild(x);t.appendChild(l);t.appendChild(r);b.appendChild(t);
 }
 
+/* ---------- range day counter ---------- */
+var RDKEY='grouptracker.rangeday';
+var RD={day:'',fired:0,adj:0,t0:0,price:0,magSize:10,logged:0};
+function todayStr(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function cleanRD(d){
+  var o={day:todayStr(),fired:0,adj:0,t0:0,price:0,magSize:10,logged:0};
+  if(!d||typeof d!=='object')return o;
+  if(typeof d.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.day))o.day=d.day;
+  o.fired=intIn(d.fired,0,99999,0);o.adj=intIn(d.adj,-99999,99999,0);
+  o.t0=numOk(d.t0)&&d.t0>0?d.t0:0;
+  o.price=numOk(d.price)&&d.price>=0&&d.price<=20?Math.round(d.price*1000)/1000:0;
+  o.magSize=[10,12,15,17].indexOf(d.magSize)>=0?d.magSize:10;
+  o.logged=intIn(d.logged,0,99999,0);
+  return o;
+}
+function rdSave(){try{localStorage.setItem(RDKEY,JSON.stringify(RD))}catch(e){}}
+function rdLoad(){
+  try{RD=cleanRD(JSON.parse(localStorage.getItem(RDKEY)||'null'))}catch(e){RD=cleanRD(null)}
+  if(RD.day!==todayStr()){RD=cleanRD(null);rdSave()}
+}
+function rdTotal(){return Math.max(0,RD.fired+RD.adj)}
+function rdAdd(n){
+  if(!n)return;
+  if(RD.day!==todayStr()){RD=cleanRD(null)}
+  RD.fired=Math.max(0,RD.fired+n);
+  if(n>0&&!RD.t0)RD.t0=Date.now();
+  rdSave();
+}
+function rdAdjust(n){
+  if(RD.day!==todayStr()){RD=cleanRD(null)}
+  RD.adj=Math.max(-RD.fired,RD.adj+n);
+  if(n>0&&!RD.t0)RD.t0=Date.now();
+  rdSave();renderMag();renderRange();
+}
+function rdTime(){
+  if(!RD.t0)return '0:00';
+  var m=Math.floor((Date.now()-RD.t0)/60000);return Math.floor(m/60)+':'+('0'+m%60).slice(-2);
+}
+function renderRange(){
+  var box=$('#rangecard');if(!box)return;box.textContent='';
+  var tot=rdTotal(),mags=Math.ceil(tot/RD.magSize);
+  var h=el('h2',null,'Range day');box.appendChild(h);
+  box.appendChild(el('p','hint','Counts every shot you mark on a target, plus anything you add by hand for misses and off-paper shots. It keeps today’s count if you close the app, and starts fresh tomorrow.'));
+  var g=el('div','stats');g.style.margin='10px 0';
+  var tl=[['Rounds fired',String(tot)],['Mags used',String(mags)],['Time at range',rdTime()]];
+  tl.forEach(function(x,i){var s=el('div','stat');s.appendChild(el('small',null,x[0]));var b=el('strong',null,x[1]);if(i===2)b.id='rdtime';s.appendChild(b);g.appendChild(s)});
+  box.appendChild(g);
+  box.appendChild(el('p','hint','Marked on targets: '+RD.fired+' · Added by hand: '+(RD.adj>=0?'+':'')+RD.adj));
+  var r=el('div','row');r.style.cssText='margin-top:8px;flex-wrap:wrap';
+  [['−1',-1],['+1',1],['+5',5],['+10',10]].forEach(function(x){
+    var b=el('button','btn grow',x[0]);b.setAttribute('aria-label',(x[1]>0?'Add ':'Remove ')+Math.abs(x[1])+' round'+(Math.abs(x[1])===1?'':'s'));
+    b.addEventListener('click',function(){rdAdjust(x[1]);sfx(x[1]>0?'tick':'remove')});r.appendChild(b)});
+  box.appendChild(r);
+  box.appendChild(el('p','hint','Use + for shots that missed the paper or that you did not mark.')).style.marginTop='6px';
+  var ms=seg('Magazine size',[{t:'10',v:10},{t:'12',v:12},{t:'15',v:15},{t:'17',v:17}],RD.magSize,function(v){RD.magSize=v;rdSave();renderRange()});
+  ms.style.margin='8px 0';box.appendChild(ms);
+  var pr=el('input','gin');pr.type='number';pr.inputMode='decimal';pr.min=0;pr.max=20;pr.step='0.01';pr.placeholder='Price per round in dollars (optional)';pr.setAttribute('aria-label','Price per round');
+  if(RD.price)pr.value=String(RD.price);
+  pr.addEventListener('change',function(){var v=+pr.value;RD.price=numOk(v)&&v>=0&&v<=20?Math.round(v*1000)/1000:0;rdSave();renderRange()});
+  box.appendChild(pr);
+  if(RD.price&&tot)box.appendChild(el('p',null,'Spent about $'+(tot*RD.price).toFixed(2)+' on ammo today.')).style.fontWeight='600';
+  var lg=el('details');lg.style.marginTop='10px';lg.appendChild(el('summary',null,'Log to gear and ammo log'));
+  var gun=el('input','gin');gun.type='text';gun.maxLength=40;gun.value=GEAR.lastGun;gun.placeholder='Gun';gun.setAttribute('aria-label','Gun');gun.style.marginTop='8px';
+  var am=el('input','gin');am.type='text';am.maxLength=40;am.value=GEAR.lastAmmo;am.placeholder='Ammo';am.setAttribute('aria-label','Ammo');am.style.marginTop='8px';
+  var left=Math.max(0,tot-RD.logged);
+  var lb=el('button','btn primary','Log '+left+' round'+(left===1?'':'s'));lb.style.cssText='width:100%;margin-top:8px';
+  lb.addEventListener('click',function(){
+    var n=Math.max(0,rdTotal()-RD.logged);
+    if(!n){toast('Nothing new to log.');return}
+    GEAR.lastGun=cleanStr(gun.value,40)||GEAR.lastGun;GEAR.lastAmmo=cleanStr(am.value,40);
+    GEAR.log.push({id:Date.now().toString(36),ts:Date.now(),gun:GEAR.lastGun,ammo:GEAR.lastAmmo||'Unnamed ammo',rounds:Math.min(5000,n)});
+    GEAR.log=GEAR.log.slice(-1000);
+    if(!gearSave()){GEAR.log.pop();toast('Storage is full.');return}
+    RD.logged+=Math.min(5000,n);rdSave();sfx('save');toast('Logged '+n+' rounds to your gear log');renderRange();
+  });
+  lg.appendChild(gun);lg.appendChild(am);lg.appendChild(lb);box.appendChild(lg);
+  var nd=el('button','chip','New range day');nd.style.marginTop='12px';
+  nd.addEventListener('click',function(){
+    if(nd.dataset.arm!=='1'){nd.dataset.arm='1';nd.textContent='Tap again to reset the count';setTimeout(function(){nd.dataset.arm='';nd.textContent='New range day'},2500);return}
+    RD=cleanRD(null);rdSave();sfx('reset');renderMag();renderRange();
+  });
+  box.appendChild(nd);
+}
+setInterval(function(){var t=$('#rdtime');if(t&&RD.t0)t.textContent=rdTime()},20000);
+
+/* ---------- wind compass widget ---------- */
+var WKEY='grouptracker.wind';
+var W={day:'',hidden:false,open:false,corner:'br',pos:null,z:2,op:0.9,speed:8,from:90,mode:'manual',tb:null,vel:1150,heading:0,hOK:false};
+var WDIAL=[64,88,112,140,176];
+function cleanWind(d){
+  var o={day:todayStr(),hidden:false,open:false,corner:'br',pos:null,z:2,op:0.9,speed:8,from:90,mode:'manual',tb:null,vel:1150,heading:0,hOK:false};
+  if(!d||typeof d!=='object')return o;
+  if(['br','bl','tr','tl'].indexOf(d.corner)>=0)o.corner=d.corner;
+  o.z=intIn(d.z,1,5,2);o.hidden=d.hidden===true;
+  if(d.pos&&numOk(d.pos.x)&&numOk(d.pos.y))o.pos={x:Math.max(0.05,Math.min(0.95,d.pos.x)),y:Math.max(0.05,Math.min(0.95,d.pos.y))};
+  if(numOk(d.op)&&d.op>=0.3&&d.op<=1)o.op=d.op;
+  if(typeof d.day==='string'&&d.day===todayStr()){
+    o.day=d.day;
+    if(numOk(d.speed)&&d.speed>=0&&d.speed<=60)o.speed=d.speed;
+    if(numOk(d.from))o.from=((d.from%360)+360)%360;
+    if(numOk(d.tb))o.tb=((d.tb%360)+360)%360;
+    if(numOk(d.vel)&&d.vel>=500&&d.vel<=1800)o.vel=d.vel;
+  }
+  return o;
+}
+function wSave(){try{localStorage.setItem(WKEY,JSON.stringify({day:W.day,hidden:W.hidden,corner:W.corner,pos:W.pos,z:W.z,op:W.op,speed:W.speed,from:W.from,tb:W.tb,vel:W.vel}))}catch(e){}}
+function wLoad(){try{W=cleanWind(JSON.parse(localStorage.getItem(WKEY)||'null'))}catch(e){W=cleanWind(null)}}
+function wNorm(a){a=((a%360)+360)%360;return a>180?a-360:a}
+function wCalc(){
+  var base=W.mode==='sensor'?(W.tb!=null?W.tb:W.heading):0;
+  var rel=wNorm(W.from-base);
+  var r=rel*Math.PI/180,cross=W.speed*Math.sin(r),head=W.speed*Math.cos(r);
+  var x=ZR.dist*3,k=0.0007,v0=W.vel;
+  var t=(Math.exp(k*x)-1)/(k*v0),lag=Math.max(0,t-x/v0);
+  var drift=Math.abs(cross)*1.4667*lag*12;
+  var ipc=1.047*ZR.dist/100*ZR.click*ZR.gain;
+  var hr=Math.round(((rel+360)%360)/30);if(hr===0||hr===12)hr=12;
+  return {rel:rel,cross:cross,head:head,drift:drift,clicks:ipc>0?drift/ipc:0,clock:hr,dist:ZR.dist};
+}
+function wCue(s){
+  if(s<3)return 'Calm. Smoke or a loose thread hangs straight.';
+  if(s<8)return 'Light. You can feel it on your face, and leaves rustle.';
+  if(s<13)return 'Gentle. Leaves and twigs keep moving, and a flag stands out.';
+  if(s<19)return 'Moderate. Dust and loose paper lift, and small branches sway.';
+  if(s<25)return 'Strong. Small trees sway. Shots will move noticeably.';
+  return 'Very strong. Hard to shoot well. Think about waiting.';
+}
+function wSummary(){
+  var c=wCalc(),side=c.rel>0?'right':'left',a=Math.abs(c.rel);
+  var dir=W.speed<1?'No wind.':(a<15?'Headwind.':a>165?'Tailwind.':'From your '+side+', '+c.clock+' o’clock.');
+  var out=[dir];
+  if(W.speed>=1)out.push('Cross '+Math.abs(c.cross).toFixed(1)+' mph, '+(c.head>=0?'head ':'tail ')+Math.abs(c.head).toFixed(1)+' mph.');
+  if(Math.abs(c.cross)>=0.5){
+    out.push('Rough drift at '+c.dist+' yd: '+c.drift.toFixed(2)+' in '+(c.cross>0?'left':'right')+' ('+(c.clicks<0.5?'under half a click':'about '+c.clicks.toFixed(1)+' clicks')+').');
+    out.push('Hold '+c.drift.toFixed(2)+' in into the wind, toward the '+side+'.');
+  }
+  return out;
+}
+function wDraw(){
+  var sv=$('#wdial');if(!sv)return;
+  var sensor=W.mode==='sensor',R=sensor?-W.heading:0,hd=W.heading;
+  var wa=sensor?W.from-hd:W.from,len=36+Math.min(30,W.speed)*1.6;
+  var m='<circle cx="100" cy="100" r="96" fill="rgba(10,16,6,.35)"/>';
+  m+='<g transform="rotate('+R.toFixed(1)+' 100 100)">';
+  for(var a=0;a<360;a+=30){
+    var big=a%90===0,x1=100+Math.sin(a*Math.PI/180)*(big?78:84),y1=100-Math.cos(a*Math.PI/180)*(big?78:84),x2=100+Math.sin(a*Math.PI/180)*92,y2=100-Math.cos(a*Math.PI/180)*92;
+    m+='<line x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="#f2f0df" stroke-width="'+(big?3:1.5)+'" opacity=".85"/>';
+  }
+  var labs=sensor?[['N',0,'#ff6b5a'],['E',90,'#f2f0df'],['S',180,'#f2f0df'],['W',270,'#f2f0df']]:[['12',0,'#f2f0df'],['3',90,'#f2f0df'],['6',180,'#f2f0df'],['9',270,'#f2f0df']];
+  labs.forEach(function(l){
+    var lx=100+Math.sin(l[1]*Math.PI/180)*64,ly=100-Math.cos(l[1]*Math.PI/180)*64;
+    m+='<text x="'+lx.toFixed(1)+'" y="'+(ly+6).toFixed(1)+'" text-anchor="middle" font-size="19" font-weight="700" fill="'+l[2]+'" transform="rotate('+(-R).toFixed(1)+' '+lx.toFixed(1)+' '+ly.toFixed(1)+')">'+l[0]+'</text>';
+  });
+  if(sensor&&W.tb!=null){m+='<g transform="rotate('+W.tb.toFixed(1)+' 100 100)"><path d="M100 6L92 24H108Z" fill="#ff5a4a"/></g>'}
+  m+='</g>';
+  m+='<path d="M100 2L90 20H110Z" fill="#ffd23f" stroke="#1a2311" stroke-width="1.5"/>';
+  if(W.speed>=1){
+    m+='<g transform="rotate('+wa.toFixed(1)+' 100 100)"><line x1="100" y1="10" x2="100" y2="'+(10+len).toFixed(1)+'" stroke="#58d0ff" stroke-width="6" stroke-linecap="round"/><path d="M100 '+(16+len).toFixed(1)+'L88 '+(len-6).toFixed(1)+'H112Z" fill="#58d0ff"/></g>';
+  }
+  m+='<text x="100" y="108" text-anchor="middle" font-size="26" font-weight="800" fill="#f2f0df" stroke="rgba(10,16,6,.85)" stroke-width="4" paint-order="stroke">'+Math.round(W.speed)+'</text>';
+  m+='<text x="100" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="#f2f0df" stroke="rgba(10,16,6,.85)" stroke-width="3" paint-order="stroke">mph</text>';
+  sv.innerHTML=m;
+  var sm=$('#wsum');if(sm){sm.textContent='';wSummary().forEach(function(t){sm.appendChild(el('div',null,t))})}
+  var hr=$('#whead');if(hr)hr.textContent=sensor?(W.hOK?'Heading '+Math.round(W.heading)+'°'+(W.tb!=null?' · Target '+Math.round(W.tb)+'°':' · Tap Aim here'):'Waiting for compass…'):'Manual mode. Top of the dial is your target.';
+}
+var wRaf=0;function wDrawSoon(){if(wRaf)return;wRaf=requestAnimationFrame(function(){wRaf=0;wDraw()})}
+function wNearest(pos){return (pos.y>0.5?'b':'t')+(pos.x>0.5?'r':'l')}
+function wApplyPos(){
+  var w=$('#wind');if(!w)return;
+  var d=WDIAL[W.z-1],sv=$('#wdial');
+  if(sv){sv.style.width=d+'px';sv.style.height=d+'px';sv.style.opacity=String(W.op)}
+  w.style.opacity='';
+  if(W.pos&&!W.open&&!W.hidden){
+    w.className='free';
+    var x=Math.max(4,Math.min(innerWidth-d-4,W.pos.x*innerWidth-d/2)),y=Math.max(4,Math.min(innerHeight-d-4,W.pos.y*innerHeight-d/2));
+    w.style.left=x+'px';w.style.top=y+'px';w.style.right='auto';w.style.bottom='auto';
+  }else{
+    w.className=W.pos?wNearest(W.pos):W.corner;
+    w.style.left=w.style.top=w.style.right=w.style.bottom='';
+  }
+  var low=W.hidden?false:(W.pos?W.pos.y>0.5:W.corner.charAt(0)==='b');
+  document.body.style.paddingBottom=low?(40+d+30)+'px':'';
+}
+function onOri(e){
+  var h=null;
+  if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;
+  else if(typeof e.alpha==='number'&&(e.absolute||e.type==='deviceorientationabsolute'))h=(360-e.alpha)%360;
+  if(h==null||!isFinite(h))return;
+  if(!W.hOK){W.heading=h;W.hOK=true}else{var d=((h-W.heading+540)%360)-180;W.heading=(W.heading+d*0.25+360)%360}
+  wDrawSoon();
+}
+var wListen=false;
+function wSensorOn(){
+  function start(){
+    if(!wListen){wListen=true;window.addEventListener('deviceorientationabsolute',onOri);window.addEventListener('deviceorientation',onOri)}
+    W.mode='sensor';W.hOK=false;wBuild();
+    setTimeout(function(){if(W.mode==='sensor'&&!W.hOK){W.mode='manual';toast('No compass data from this phone. Manual mode.');wBuild()}},3000);
+  }
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      DeviceOrientationEvent.requestPermission().then(function(r){if(r==='granted')start();else{toast('Compass permission was declined.');sfx('error')}},function(){toast('Could not start the compass.');sfx('error')});
+    }else start();
+  }catch(e){toast('Could not start the compass.')}
+}
+function wSensorOff(){W.mode='manual';wBuild()}
+function wBuild(){
+  var w=$('#wind');if(!w){w=el('div');w.id='wind';document.body.appendChild(w)}
+  w.textContent='';
+  if(W.hidden){
+    var rb=el('button','wbtn','🧭');rb.setAttribute('aria-label','Show wind compass');rb.addEventListener('click',function(){W.hidden=false;wSave();wBuild()});
+    w.appendChild(rb);wApplyPos();return;
+  }
+  var panel=null;
+  if(W.open){
+    panel=el('div','wpanel');
+    var top=el('div','wrow');top.style.marginTop='0';
+    var ttl=el('b',null,'Wind');ttl.style.flex='1';top.appendChild(ttl);
+    function wb(txt,label,fn,cls){var b=el('button','wbtn'+(cls?' '+cls:''),txt);b.setAttribute('aria-label',label);b.addEventListener('click',fn);top.appendChild(b);return b}
+    wb('−','Zoom out',function(){if(W.z>1){W.z--;wSave();wApplyPos()}});
+    wb('+','Zoom in',function(){if(W.z<5){W.z++;wSave();wApplyPos()}});
+    wb('⌖','Move to another corner',function(){var o=['br','bl','tl','tr'];var cur=W.pos?wNearest(W.pos):W.corner;cur={br:'br',bl:'bl',tl:'tl',tr:'tr'}[cur];W.corner=o[(o.indexOf(cur)+1)%4];W.pos=null;wSave();wBuild()});
+    wb('✕','Close panel',function(){W.open=false;wBuild()});
+    panel.appendChild(top);
+    panel.appendChild(el('p','hint','Drag on the dial to point to where the wind comes from. Close this panel, then drag the dial to move it anywhere.')).style.margin='8px 0 0';
+    var sr=el('div','wrow');
+    var sl=el('input');sl.type='range';sl.min=0;sl.max=30;sl.step=1;sl.value=String(Math.round(W.speed));sl.setAttribute('aria-label','Wind speed in miles per hour');sl.style.flex='1';
+    var sv=el('b',null,Math.round(W.speed)+' mph');sv.style.minWidth='56px';
+    sl.addEventListener('input',function(){W.speed=+sl.value;sv.textContent=W.speed+' mph';cue.textContent=wCue(W.speed);wSave();wDrawSoon()});
+    sr.appendChild(sl);sr.appendChild(sv);panel.appendChild(sr);
+    var cue=el('p','hint',wCue(W.speed));cue.style.margin='4px 0 0';panel.appendChild(cue);
+    var mr=el('div','wrow');
+    var m1=el('button','wbtn'+(W.mode==='sensor'?' on':''),W.mode==='sensor'?'Compass on':'Use phone compass');m1.style.padding='0 12px';
+    m1.addEventListener('click',function(){if(W.mode==='sensor')wSensorOff();else wSensorOn()});mr.appendChild(m1);
+    if(W.mode==='sensor'){
+      var m2=el('button','wbtn','Aim here');m2.style.padding='0 12px';m2.addEventListener('click',function(){if(!W.hOK){toast('Waiting for the compass.');return}W.tb=Math.round(W.heading);wSave();sfx('lock');wDraw()});mr.appendChild(m2);
+      var m3=el('button','wbtn','Clear aim');m3.style.padding='0 12px';m3.addEventListener('click',function(){W.tb=null;wSave();wDraw()});mr.appendChild(m3);
+    }
+    panel.appendChild(mr);
+    var hd=el('p','hint');hd.id='whead';hd.style.margin='6px 0 0';panel.appendChild(hd);
+    var sm=el('div');sm.id='wsum';sm.style.cssText='margin-top:8px;font-weight:600;font-size:14px;line-height:1.35';panel.appendChild(sm);
+    var dt=el('details');dt.style.marginTop='8px';dt.appendChild(el('summary',null,'Settings'));
+    var tr=el('div','wrow');tr.appendChild(el('span','hint','Dial see-through'));
+    var op=el('input');op.type='range';op.min=30;op.max=100;op.value=String(Math.round(W.op*100));op.style.flex='1';op.setAttribute('aria-label','Transparency');
+    op.addEventListener('input',function(){W.op=+op.value/100;wSave();wApplyPos()});tr.appendChild(op);dt.appendChild(tr);
+    var vr=el('div','wrow');vr.appendChild(el('span','hint','Bullet speed (fps)'));
+    var vi=el('input');vi.type='number';vi.inputMode='numeric';vi.min=500;vi.max=1800;vi.value=String(W.vel);vi.style.cssText='width:90px;min-height:36px;border-radius:999px;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:inherit;padding:0 10px';vi.setAttribute('aria-label','Bullet speed');
+    vi.addEventListener('change',function(){var v=+vi.value;if(numOk(v)&&v>=500&&v<=1800){W.vel=v;wSave();wDraw()}else{vi.value=String(W.vel)}});vr.appendChild(vi);dt.appendChild(vr);
+    dt.appendChild(el('p','hint','Distance comes from the Zero tab ('+ZR.dist+' yd). Compass accuracy is rough, and steel, guns and vehicles nearby throw it off. Drift is an estimate for a typical 9mm. Do not use it as a firing solution.')).style.marginTop='8px';
+    var hb=el('button','wbtn','Hide');hb.style.cssText='padding:0 14px;margin-top:8px';hb.addEventListener('click',function(){W.hidden=true;W.open=false;wSave();wBuild()});dt.appendChild(hb);
+    panel.appendChild(dt);
+    w.appendChild(panel);
+  }
+  var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 200 200');svg.setAttribute('class','wdial');svg.id='wdial';svg.setAttribute('role','img');svg.setAttribute('aria-label','Wind compass. Tap to open.');
+  w.appendChild(svg);
+  wBind(svg);wApplyPos();wDraw();
+}
+function wBind(svg){
+  var down=null,moved=false,pinch=null;
+  function setFrom(e){
+    var r=svg.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+    if(Math.hypot(dx,dy)<r.width*0.08)return;
+    var ang=Math.atan2(dx,-dy)*180/Math.PI;ang=(ang+360)%360;
+    var f=W.mode==='sensor'?ang+W.heading:ang;
+    W.from=Math.round((((f%360)+360)%360)/5)*5%360;wSave();wDrawSoon();
+  }
+  svg.addEventListener('pointerdown',function(e){
+    if(pinch)return;
+    down={x:e.clientX,y:e.clientY};moved=false;
+    try{svg.setPointerCapture(e.pointerId)}catch(x){}
+    if(W.open)setFrom(e);
+  });
+  svg.addEventListener('pointermove',function(e){
+    if(!down||pinch)return;
+    if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)moved=true;
+    if(W.open)setFrom(e);
+    else if(moved){W.pos={x:Math.max(0.05,Math.min(0.95,e.clientX/innerWidth)),y:Math.max(0.05,Math.min(0.95,e.clientY/innerHeight))};wApplyPos()}
+  });
+  svg.addEventListener('pointerup',function(e){
+    if(down&&!moved&&!W.open&&!pinch){W.open=true;sfx('tick');wBuild()}
+    else if(down&&moved&&!W.open)wSave();
+    down=null;
+  });
+  svg.addEventListener('pointercancel',function(){down=null});
+  svg.addEventListener('touchstart',function(e){if(e.touches.length===2){pinch={d:Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY),z:W.z};down=null}},{passive:true});
+  svg.addEventListener('touchmove',function(e){
+    if(!pinch||e.touches.length!==2)return;
+    var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    var nz=Math.max(1,Math.min(5,Math.round(pinch.z+Math.log(d/pinch.d)/Math.log(1.25))));
+    if(nz!==W.z){W.z=nz;wApplyPos()}
+  },{passive:true});
+  svg.addEventListener('touchend',function(e){if(e.touches.length<2&&pinch){pinch=null;wSave()}},{passive:true});
+  svg.addEventListener('wheel',function(e){e.preventDefault();var nz=Math.max(1,Math.min(5,W.z+(e.deltaY<0?1:-1)));if(nz!==W.z){W.z=nz;wSave();wApplyPos()}},{passive:false});
+}
+
+/* ---------- patch notes ---------- */
+var APPNOTES=[
+  ['v17','Today',['Range day counter: total rounds fired, mags used, time at the range and optional ammo cost. It tallies shots as you mark them, and + and − buttons cover misses and off-paper shots. Keeps today’s count and starts fresh tomorrow.','Log the day’s rounds to your gear log in one tap.','Wind compass: a see-through dial you can zoom, drag anywhere on the screen and fade. Set the wind speed and drag to set its direction, or use the phone compass and tap Aim here. It estimates drift and how far to hold.','Patch notes: this page, with a dot when there is something new.']],
+  ['v16','',['Zero tab (experimental): turns your group into clicks for windage and elevation, and learns your optic’s real click size.','Zero mode keeps its own separate scan learning.','Shot timer now says Shooter ready, Standby, then plays a loud high range-style beep. It should sound even with the silent switch on.','Tabs fit small phones.']],
+  ['v15','',['Fix it rewritten from four instructor sources, with likely causes, notes where charts disagree, and sources.','Animated diagrams for each fix.','Search-video links for each fix.']],
+  ['v14','',['Ring score panel, shot timer, gear and ammo log, progress charts, game leaderboard, handicaps and turn clock.','Back up and restore everything in one file.']],
+  ['v13','',['Header scrolls with the page. Wallpaper covers the whole screen. Radio removed. Light, dark and auto theme button.']],
+  ['v12','',['Wallpaper and update fix: the app checks for the newest version first.']],
+  ['v1 to v11','',['Target photo scan with crop and zoom, live camera tracking, 10-round magazine bar, Game mode for up to three shooters, splatter target scan, offline mode, on-device scan learning, same-hole hits, bull’s-eye fireworks and the camo theme.']]
+];
+var NOTEKEY='grouptracker.seenver';
+function notesSeen(){try{return localStorage.getItem(NOTEKEY)===APPV}catch(e){return true}}
+function renderPatch(){
+  var box=$('#patchcard');if(!box)return;box.textContent='';
+  var d=el('details');d.id='patchdet';
+  var sm=el('summary');sm.appendChild(document.createTextNode('Patch notes · '+APPV));
+  if(!notesSeen()){var nw=el('span','tag exp','NEW');nw.style.marginLeft='8px';sm.appendChild(nw)}
+  d.appendChild(sm);
+  APPNOTES.forEach(function(n,i){
+    var h=el('h3',null,n[0]+(n[1]?' · '+n[1]:''));h.style.margin='14px 0 4px';d.appendChild(h);
+    var ul=el('ul');n[2].forEach(function(t){ul.appendChild(el('li',null,t))});d.appendChild(ul);
+  });
+  d.addEventListener('toggle',function(){if(d.open){try{localStorage.setItem(NOTEKEY,APPV)}catch(e){}var t=sm.querySelector('.tag');if(t)t.remove();renderVerTag()}});
+  box.appendChild(d);
+}
+function renderVerTag(){var v=$('#vertag');if(v)v.classList.toggle('new',!notesSeen())}
+function openPatch(){
+  setView('history');
+  var d=$('#patchdet');if(d){d.open=true;setTimeout(function(){d.scrollIntoView({behavior:'smooth',block:'start'})},60)}
+}
+
 /* ---------- theme: auto / light / dark ---------- */
 var TKEY='grouptracker.theme';
 function themeGet(){var v='auto';try{v=localStorage.getItem(TKEY)||'auto'}catch(e){}return v==='light'||v==='dark'?v:'auto'}
@@ -2719,13 +3069,15 @@ function fitStages(){
   applyStageZoom();
   var ls=$('#lvstage');if(ls)ls.style.width='min(100%,'+((vhUnit()-4)*L.aspect).toFixed(2)+'vh)';
 }
-var OFFREADY=false,APPV='v16';
+var OFFREADY=false,APPV='v17';
 function netStatus(){
   var sl=$('#subline');if(!sl)return;
-  sl.textContent=(navigator.onLine===false?'Offline mode':'Online')+(OFFREADY?' · works offline':' · Holiday range')+' · '+APPV;
+  sl.textContent=(navigator.onLine===false?'Offline mode':'Online')+(OFFREADY?' · works offline':' · Holiday range')+' · ';
+  var vb=el('button','vertag',APPV+' · patch notes');vb.id='vertag';vb.setAttribute('aria-label','Open patch notes for '+APPV);
+  vb.addEventListener('click',openPatch);sl.appendChild(vb);renderVerTag();
 }
 function init(){
-  load();gLoad();bLoad();gearLoad();gamesLoad();zLoad();themeInit();renderTimer();
+  load();gLoad();bLoad();gearLoad();gamesLoad();zLoad();rdLoad();wLoad();themeInit();renderTimer();renderRange();wBuild();
   var rzT=null;
   function onResize(){clearTimeout(rzT);rzT=setTimeout(fitStages,150)}
   window.addEventListener('resize',onResize);window.addEventListener('orientationchange',onResize);
@@ -2737,7 +3089,7 @@ function init(){
     var b=this;
     if(!wipeArm){wipeArm=true;b.textContent='Tap again to erase';b.className='btn warn grow';clearTimeout(wipeT);wipeT=setTimeout(function(){wipeArm=false;b.textContent='Clear all saved data';b.className='btn grow'},3000);return}
     wipeArm=false;clearTimeout(wipeT);b.textContent='Clear all saved data';b.className='btn grow';
-    S.sessions=[];persist();GEAR.log=[];gearSave();GAMES=[];gamesSave();try{localStorage.removeItem(SBKEY);localStorage.removeItem(ZBKEY);localStorage.removeItem(ZKEY)}catch(e){}ZR=cleanZero(null);bLoad();
+    S.sessions=[];persist();GEAR.log=[];gearSave();GAMES=[];gamesSave();try{localStorage.removeItem(SBKEY);localStorage.removeItem(ZBKEY);localStorage.removeItem(ZKEY)}catch(e){}ZR=cleanZero(null);RD=cleanRD(null);rdSave();bLoad();
     sfx('reset');renderHistory();toast('All saved data erased');
   });
   document.querySelectorAll('[data-view]').forEach(function(b){b.addEventListener('click',function(){setView(b.dataset.view)})});
@@ -2771,7 +3123,7 @@ function init(){
       if(d<rad&&d<bd){bd=d;best=j}
     }
     if(best>=0){
-      var mv=S.maybe.splice(best,1)[0];S.shots.push(mv);lastTap={t:now,i:S.shots.length-1};
+      var mv=S.maybe.splice(best,1)[0];S.shots.push(mv);rdAdd(1);lastTap={t:now,i:S.shots.length-1};
       markSound(mv,S.shots.length);S.pick=null;S.sel=-1;renderTarget();return;
     }
     best=-1;bd=1e9;
@@ -2784,7 +3136,7 @@ function init(){
       if(pendRm&&lastTap.i===best&&now-lastTap.t<450){
         /* third quick tap: same hole hit again */
         clearTimeout(pendRm);pendRm=null;
-        ref[2]=Math.min(9,(ref[2]||1)+1);S.flashIdx=best;S.sel=-1;S.pick=null;lastTap={t:0,i:-1};
+        if((ref[2]||1)<9)rdAdd(1);ref[2]=Math.min(9,(ref[2]||1)+1);S.flashIdx=best;S.sel=-1;S.pick=null;lastTap={t:0,i:-1};
         sfx('bang');haptic([50,30,90]);toast('Same hole again. ×'+ref[2]);
         var lv2=bullLevel(ref,currentBull());if(lv2)setTimeout(function(){sfx('xring');bullFx(lv2,ref)},250);
         renderTarget();return;
@@ -2794,7 +3146,7 @@ function init(){
         clearTimeout(pendRm);
         pendRm=setTimeout(function(){
           pendRm=null;var k=S.shots.indexOf(ref);
-          if(k>=0){S.shots.splice(k,1);S.sel=-1;S.pick=null;verifyMsg=null;lastTap={t:0,i:-1};sfx('remove');toast('Shot removed');renderTarget()}
+          if(k>=0){rdAdd(-(ref[2]||1));S.shots.splice(k,1);S.sel=-1;S.pick=null;verifyMsg=null;lastTap={t:0,i:-1};sfx('remove');toast('Shot removed');renderTarget()}
         },340);
         return;
       }
@@ -2802,7 +3154,7 @@ function init(){
       clearTimeout(selTimer);selTimer=setTimeout(function(){S.sel=-1;renderTarget()},1500);
       toast('Double-tap removes it. Triple-tap = hit the same hole again.');renderTarget();return;
     }
-    S.shots.push([x,y]);lastTap={t:now,i:S.shots.length-1};S.sel=-1;S.pick=null;
+    S.shots.push([x,y]);rdAdd(1);lastTap={t:now,i:S.shots.length-1};S.sel=-1;S.pick=null;
     markSound([x,y],S.shots.length);
     renderTarget();
   });
