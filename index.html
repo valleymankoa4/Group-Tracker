@@ -407,6 +407,10 @@ datalist{display:none}
 
     <section class="view" id="view-fix" aria-labelledby="tab-fix" hidden>
       <div class="card">
+        <div class="seg" style="margin-bottom:12px" role="group" aria-label="Firearm type">
+          <button id="gun-P" aria-pressed="true">Handgun</button>
+          <button id="gun-R" aria-pressed="false">Rifle (AR-15 and similar)</button>
+        </div>
         <h2>Where do your shots land?</h2>
         <p class="hint">Treat the target like a clock. Your latest group is picked for you, or choose another.</p>
         <div class="dial" id="dial"><div class="ring"></div><div class="mid">12 is high, 6 is low, 3 is right</div></div>
@@ -420,6 +424,38 @@ datalist{display:none}
         </div>
       </div>
       <div class="card advice" id="advice"></div>
+      <div class="card" id="fixtrust-r" hidden>
+        <details open>
+          <summary>Rule out the rifle first</summary>
+          <ul>
+            <li>A loose optic mount or ring screw is one of the most common reasons a zero wanders. Tighten to the maker’s torque spec and use threadlock.</li>
+            <li>Judge a zero with a five-round group, not one or two shots.</li>
+            <li>Confirm the zero with the ammo you will actually shoot. Training ammo can land somewhere different.</li>
+            <li>Fouling, a worn barrel and a hot barrel can all move your point of impact. A consistent cold first shot helps you compare.</li>
+            <li>As a rough baseline, a rifle should print about an inch or less at 25 yards, and a semi-auto about 4 inches at 100 yards. If you are much wider, work on fundamentals before touching the optic.</li>
+            <li>Do not chase a low-left habit with the sight adjustments. It hides the problem.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>How much should I trust the rifle chart?</summary>
+          <ul>
+            <li>It assumes a right-handed, shoulder-fired rifle (mirrored for lefties).</li>
+            <li>Rifle charts are less standard than handgun ones, and I found fewer sources. Some spots, mostly trigger finger placement, are disputed.</li>
+            <li>Treat it as a short list of suspects and change one thing at a time.</li>
+            <li>A coach watching you shoot beats any chart.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Where this comes from</summary>
+          <p class="hint">Written in my own words from these articles (open in your browser):</p>
+          <ul>
+            <li><a href="https://tractoptics.com/blog/rifle-marksmanship-shot-analysis" target="_blank" rel="noopener noreferrer">Tract Optics: Rifle marksmanship shot analysis</a></li>
+            <li><a href="https://pewpewtactical.com/target-quick-fix-guide" target="_blank" rel="noopener noreferrer">Pew Pew Tactical: Target quick fix guide</a> (handgun-focused, used for trigger patterns)</li>
+            <li><a href="https://thearmorylife.com/diagnosing-inaccuracies-is-it-you-or-your-gun/" target="_blank" rel="noopener noreferrer">The Armory Life: Diagnosing inaccuracies</a></li>
+            <li><a href="https://www.police1.com/firearms/why-your-rifle-wont-hold-zero-and-what-to-check-first" target="_blank" rel="noopener noreferrer">Police1: Why your rifle won’t hold zero</a></li>
+          </ul>
+        </details>
+      </div>
       <div class="card" id="fixtrust">
         <details>
           <summary>How much should I trust this chart?</summary>
@@ -543,7 +579,7 @@ function arrow(x1,y1,x2,y2,cls){
   var a=Math.atan2(y2-y1,x2-x1),h=7,p1=(x2-h*Math.cos(a-0.5)).toFixed(1)+','+(y2-h*Math.sin(a-0.5)).toFixed(1),p2=(x2-h*Math.cos(a+0.5)).toFixed(1)+','+(y2-h*Math.sin(a+0.5)).toFixed(1);
   return '<path class="f-arrow '+cls+'" d="M'+x1+' '+y1+'L'+x2+' '+y2+'"/><path class="f-arrow '+cls+'" d="M'+p1+'L'+x2+' '+y2+'L'+p2+'"/>';
 }
-function figSvg(k){
+function figSvgP(k){
   var s='',vb='0 0 200 120';
   var ghost='<g class="f-ghost">'+PISTOL+'</g>';
   if(k==='rise')s=ghost+rot(-10,70,84,PISTOL)+arrow(172,44,172,12,'f-bad');
@@ -606,8 +642,138 @@ function figsFor(sel,data){
     else if([7,8,9,10,11].indexOf(h)>=0)out.push('yawL');
   }
   data.figs.forEach(function(f){if(out.indexOf(f)<0)out.push(f)});
+  if(S.gun==='rifle')out=out.map(function(f){return {rise:'rrise',dip:'rdip',yawL:'ryawL',yawR:'ryawR',ball:'rball'}[f]||f});
   return out.slice(0,5);
 }
+
+/* ---------- rifle fixes ---------- */
+var RADV={};
+(function(){
+  function add(hours,o){hours.forEach(function(h){RADV[h]=o})}
+  add([12],{pos:'High',
+    causes:[['Breathing','Firing while your chest is still moving. The sights rise and fall with every breath.'],['Head and cheek weld','If your head sits higher or farther back than last shot, the sight picture shifts and the shot lands high.'],['Zero or mount','The zero may be off, or the optic mount may have shifted. Check a tight 5-round group first.']],
+    fixes:['Fire in the natural pause after you exhale, every shot.','Put your cheek on the same spot of the stock every time. A strip of tape can mark it.','Shoot 5 rounds from a rest. If the group is tight but high, it is the zero, not you.'],
+    drill:'From a bench with a rear bag, fire 5 shots with the same breath routine on each one.',figs:['rbreath','rcheek'],vid:'rifle breathing natural respiratory pause'});
+  add([1,2],{pos:'High-right',
+    causes:[['Head position and cheek weld','Resting your head differently from shot to shot moves where the sights point.'],['Trigger finger placement','Sources disagree whether too much or too little finger pulls the shot sideways. Test it.'],['Loose or shifted optic','A loose mount is one of the most common causes of a zero that wanders.']],
+    fixes:['Check the mount and ring screws, and use the maker’s torque spec and threadlock.','Set the same head and cheek position on every shot.','Pad of the finger on the trigger, pressed straight back.'],
+    drill:'Dry fire with a coin on the rail. Watch the dot while you press the trigger.',figs:['rcheek','finger','rmount'],vid:'ar-15 red dot cheek weld',dispute:true});
+  add([3],{pos:'Right',
+    causes:[['Wind','A group that is tight but pushed to one side is often wind, or the zero, rather than you.'],['Shoulder pocket and elbow','The stock sitting differently in your shoulder, or your right elbow slipping, shifts the rifle as you press.'],['Trigger finger placement','Charts disagree whether too much or too little finger sends shots sideways. Check where the trigger sits on your finger.']],
+    fixes:['Check the wind compass before you change anything on the rifle.','Seat the stock firmly in the same spot of your shoulder every time.','Plant your right elbow and keep it still.'],
+    drill:'Shoot a group, check the wind, then shoot another before turning any dial.',figs:['rshoulder','finger','rnpoa'],vid:'rifle natural point of aim shoulder pocket',dispute:true});
+  add([4,5],{pos:'Low-right',
+    causes:[['Trigger control and anticipating recoil','Rifle shot-analysis guides name improper trigger control and anticipating recoil as the usual causes of low and right for a right-handed shooter.'],['Support hand','A support hand that is misplaced, or grips differently each shot, shows up here.'],['Right elbow slipping','The rifle shifts as you press.']],
+    fixes:['Slow the press. Smooth beats fast.','Hold the stock firmly into the shoulder and keep the elbow planted.','Rest the support hand in the same place every shot.','Use a ball and dummy style drill so you can see the flinch.'],
+    drill:'Have a friend load a mix of live rounds and dummy rounds or snap caps, then watch for the dot dipping on a dummy.',figs:['rshoulder','ball','finger'],vid:'rifle trigger control anticipating recoil'});
+  add([6],{pos:'Low',
+    causes:[['Anticipating recoil','Pushing the muzzle down a little just before the shot breaks.'],['Rest and support','Changing how hard you press into the bag, bipod or handguard changes where it points.'],['Sight picture or zero','The dot or crosshair may sit low at the shot, or the zero may be off.']],
+    fixes:['Let the shot surprise you. Do not time the trigger to the recoil.','Rest the rifle the same way every shot and keep the pressure the same.','Shoot a 5-round group, and check the zero if it is tight.'],
+    drill:'Ball and dummy drill, then dry fire with a coin on the rail.',figs:['ball','rnpoa'],vid:'rifle flinch ball and dummy drill'});
+  add([7,8],{pos:'Low-left',
+    causes:[['Jerking the trigger','Yanking the trigger. Both handgun and rifle charts blame low-left on this.'],['Flinch and bucking','Bracing for recoil, or the shoulder jumping just before the shot. Some guides put bucking in the 7 to 10 o’clock area.']],
+    fixes:['Press the trigger slowly and straight back with the pad of your finger.','Do not chase it with the sights. It hides the problem, so fix the habit.','Dry fire to feel the press without the recoil.','Try the ball and dummy drill.'],
+    drill:'Dry fire with a coin on the rail. If the coin moves, your press is the problem.',figs:['ball','rcoin','finger'],vid:'rifle jerking trigger flinch fix'});
+  add([9],{pos:'Left',
+    causes:[['Trigger finger placement','Check where the trigger sits on your finger. Use the pad, not the joint or the tip.'],['Natural point of aim','If your body points the rifle left of the target, your muscles drag it back to the target and the shot goes left.'],['Support hand pulling','Pulling the rifle with the support hand adds a sideways force.']],
+    fixes:['Pad of the finger on the trigger.','Shift your whole body, not just the rifle, until it points at the target when you relax.','Keep the support hand relaxed and still.'],
+    drill:'Close your eyes, relax, then open them. Move your feet or body until the sights settle on the target by themselves.',figs:['rnpoa','finger'],vid:'natural point of aim rifle',dispute:true});
+  add([10,11],{pos:'High-left',
+    causes:[['Flinching or anticipating recoil','The rifle jumps before the shot breaks. Guides put this in the upper left for a right-handed shooter.'],['Head and cheek weld','A head that lifts off the stock to meet the recoil changes the sight picture.']],
+    fixes:['Slow the press and let the shot surprise you.','Keep your cheek on the stock after the shot, and watch the dot through the recoil.','Shoot a smaller caliber like a .22 to rebuild the habit.'],
+    drill:'Ball and dummy drill. Watch the dot on the dummy round. It should not move.',figs:['ball','rcheek'],vid:'rifle flinch high left fix'});
+})();
+var RSCATTER={pos:'Scattered',
+  causes:[['Eyes on the target','Focusing on the target instead of the dot or crosshair is a very common cause of loose groups.'],['Eye relief and scope shadow','With a magnified scope, the wrong eye distance blacks out part of the view. Keep a full, clear sight picture.'],['Inconsistent cheek weld','A different head position each shot is a different sight picture.'],['Body alignment and parallax','The body not lined up behind the rifle, or an uncorrected parallax on a magnified scope.']],
+  fixes:['Look at the dot or crosshair and let the target blur.','Keep both eyes open with a red dot, and look through the dot.','Put your cheek on the same spot every shot.','Line your body up so the rifle points at the target when you relax.','Shoot closer, around 25 yards, until the group tightens.'],
+  drill:'From a rest, fire 5 shots and call each one before you look. Your call should match the hole.',figs:['rcheek','rnpoa','rmount'],vid:'rifle fundamentals sight picture cheek weld'};
+var RCENTERED={pos:'Centered',
+  causes:[['Good news','Your group sits near the center. Now work on making it smaller.']],
+  fixes:['Shoot a five-round group to confirm it. Judge a zero with a group, not a few rounds.','Keep a consistent cheek weld and trigger press.','Try the same group with the ammo you will actually shoot.'],
+  drill:'Shoot 5-shot groups and watch your progress in History.',figs:['rcheek'],vid:'rifle tighten groups fundamentals'};
+var RTIGHT={pos:'Tight group, but off center',
+  causes:[['The zero','A small group that sits away from the aim point usually means the optic’s zero is off, not your shooting.'],['Wind','Wind pushes a good group to one side. Check the wind compass.'],['Mount, ammo or barrel','A loose mount is one of the most common causes of a zero shift. Different ammo or a hot, dirty barrel can also move the group.']],
+  fixes:['Check the mount and ring screws, and tighten to the maker’s torque spec.','Confirm the zero with the ammo you will actually shoot.','Use the Zero tab to turn the group into windage and elevation clicks.','Judge it with a five-round group, not a few rounds.'],
+  drill:'Shoot a 5-round group from a rest, then open the Zero tab.',figs:['rmount'],vid:'how to zero ar-15 red dot sight'};
+var RSHAPE={
+  v:{pos:'Your group is stretched up and down',
+    causes:[['Breathing while firing','The sights rise and fall with your chest.'],['Canting','If the rifle tilts, a vertical error appears as a diagonal one.'],['Inconsistent cheek weld','The head sits higher or lower on different shots.']],
+    fixes:['Fire in the pause after you exhale.','Keep the crosshair vertical, with the rifle level.','Same cheek spot every time.'],figs:['rstringV','rbreath','rcant'],vid:'vertical stringing rifle causes'},
+  h:{pos:'Your group is stretched left and right',
+    causes:[['Scope shadow or a poor sight picture','A shifting head position gives a different view each shot.'],['Canted rifle','Tilting the rifle sideways spreads the group.'],['Point of aim','Your body is not pointing at the target, so muscles tug the rifle sideways.']],
+    fixes:['Get a full, clear sight picture each shot.','Level the rifle.','Reposition your body so the rifle points at the target when you relax.'],figs:['rstringH','rcant','rnpoa'],vid:'horizontal stringing rifle causes'}
+};
+function rifleExtras(){
+  if(S.example||S.shots.length<3||(S.mode==='photo'&&!S.centerSet))return null;
+  var asp=aspectNow(),ex=[],n,mx=0,my=0,sx=0,sy=0,sp=0,o={shape:null,tight:false};
+  S.shots.forEach(function(p){for(var h=0;h<(p[2]||1);h++)ex.push(p)});
+  n=ex.length;ex.forEach(function(p){mx+=p[0];my+=p[1]});mx/=n;my/=n;
+  ex.forEach(function(p){var dx=p[0]-mx,dy=(p[1]-my)/asp;sx+=dx*dx;sy+=dy*dy;sp+=Math.hypot(dx,dy)});
+  sx=Math.sqrt(sx/n);sy=Math.sqrt(sy/n);sp/=n;
+  var off=Math.hypot(mx-S.center[0],(my-S.center[1])/asp);
+  if(n>=4&&sx>0&&sy>0){if(sy/sx>2)o.shape='v';else if(sx/sy>2)o.shape='h'}
+  if(sp>0&&off>sp*1.5)o.tight=true;
+  return o;
+}
+
+/* rifle diagrams */
+var RIFLE='<g class="f-gun"><rect x="10" y="48" width="44" height="17" rx="5"/><rect x="52" y="42" width="58" height="22" rx="4"/><rect x="108" y="46" width="62" height="14" rx="4"/><rect x="170" y="50" width="26" height="5" rx="2"/><path d="M72 64H86L82 92Q81 95 77 95H70Q66 95 67 91Z"/><path d="M92 64H108L110 94H94Z"/><rect x="70" y="32" width="30" height="10" rx="3"/></g><rect class="f-gun" x="68" y="22" width="34" height="14" rx="5"/><circle class="f-dot" cx="94" cy="29" r="2.8"/>';
+function rTarget(dots){
+  var s='<circle class="f-tg" cx="100" cy="60" r="50"/><circle class="f-tg" cx="100" cy="60" r="32"/><circle class="f-tg" cx="100" cy="60" r="14"/>';
+  dots.forEach(function(d){s+='<circle class="f-dot pulse" cx="'+d[0]+'" cy="'+d[1]+'" r="5"/>'});
+  return s;
+}
+function figSvgR(k){
+  var s='';
+  if(k==='rcheek'){
+    s=RIFLE+'<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -9;0 -9;0 0;0 0" keyTimes="0;.25;.55;.75;1" dur="2.8s" repeatCount="indefinite"/><circle class="f-skin" cx="32" cy="34" r="13"/><circle cx="41" cy="31" r="2" fill="#1a2311"/><path class="f-aim" d="M44 31L92 29"/></g><text class="f-txt" x="100" y="108" text-anchor="middle">Head moves = sight picture moves</text>';
+  }else if(k==='rnpoa'){
+    s='<circle class="f-tg" cx="100" cy="18" r="13"/><circle class="f-tg" cx="100" cy="18" r="5"/><path class="f-aim" d="M100 32V96"/><g><animateTransform attributeName="transform" type="rotate" values="0 100 100;-9 100 100;-9 100 100;0 100 100;0 100 100" keyTimes="0;.3;.6;.8;1" dur="3s" repeatCount="indefinite"/><rect class="f-gun" x="97" y="34" width="6" height="56" rx="2"/><ellipse class="f-skin" cx="100" cy="94" rx="26" ry="7"/></g><text class="f-txt" x="100" y="117" text-anchor="middle" style="font-size:10px">Relax and see where it settles</text>';
+  }else if(k==='rdip'||k==='rrise'){
+    var dn=k==='rdip',v=dn?'0 0;0 0;4 70;4 70;0 0':'0 0;0 0;-4 70;-4 70;0 0';
+    s='<g transform="translate(0 -6)"><g class="f-ghost" opacity=".35">'+RIFLE+'</g><g><animateTransform attributeName="transform" type="rotate" values="0 40 60;0 40 60;'+(dn?'4':'-4')+' 40 60;'+(dn?'4':'-4')+' 40 60;0 40 60" keyTimes="0;.3;.5;.75;1" dur="2.6s" repeatCount="indefinite"/>'+RIFLE+'</g></g><g class="pulse"><path class="f-arrow f-bad" d="M190 '+(dn?'22V66':'66V22')+'"/><path class="f-arrow f-bad" d="M183 '+(dn?'58L190 68L197 58':'30L190 20L197 30')+'"/></g><text class="f-txt" x="100" y="117" text-anchor="middle">'+(dn?'Muzzle dips as the shot breaks':'Muzzle lifts as the shot breaks')+'</text>';
+  }else if(k==='ryawL'||k==='ryawR'){
+    var L=k==='ryawL',a=L?-6:6;
+    s='<path class="f-aim" d="M20 60H190" opacity=".5"/><g><animateTransform attributeName="transform" type="rotate" values="0 20 60;0 20 60;'+a+' 20 60;'+a+' 20 60;0 20 60" keyTimes="0;.3;.5;.75;1" dur="2.6s" repeatCount="indefinite"/><rect class="f-gun" x="14" y="54" width="120" height="12" rx="4"/><rect class="f-gun" x="134" y="58" width="52" height="4" rx="2"/></g><text class="f-txt" x="100" y="22" text-anchor="middle">Top view</text><text class="f-txt" x="100" y="106" text-anchor="middle">'+(L?'Pulls the muzzle left':'Pushes the muzzle right')+'</text>';
+  }else if(k==='rball'){
+    s='<rect x="14" y="20" width="44" height="64" rx="8" fill="none" stroke="var(--ink)" stroke-width="3"/><rect class="f-coin" x="24" y="28" width="24" height="12" rx="4"/><rect x="24" y="46" width="24" height="12" rx="4" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3 2"/><rect class="f-coin" x="24" y="64" width="24" height="12" rx="4"/><path class="f-arrow" d="M64 52H88"/><g transform="translate(94 30) scale(.5)">'+RIFLE+'</g><text class="f-txt" x="36" y="100" text-anchor="middle">Mixed mag</text><text class="f-txt f-ok" x="146" y="100" text-anchor="middle">Dot must stay</text>';
+  }else if(k==='rbreath'){
+    var w='M10 60C30 20 50 20 70 60S110 100 130 60S170 20 190 60';
+    s='<path d="'+w+'" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><rect class="f-dot pulse" x="84" y="80" width="32" height="20" rx="10" opacity=".5"/><circle r="6" class="f-dot"><animateMotion dur="4s" repeatCount="indefinite" path="'+w+'"/></circle><text class="f-txt f-ok" x="100" y="114" text-anchor="middle">Fire in the pause</text>';
+  }else if(k==='rshoulder'){
+    s='<circle class="f-skin" cx="12" cy="62" r="30"/><g transform="translate(26 0)">'+RIFLE+'</g><g class="pulse"><path class="f-arrow f-bad" d="M104 86L64 86"/><path class="f-arrow f-bad" d="M72 79L62 86L72 93"/></g><text class="f-txt" x="104" y="112" text-anchor="middle">Same firm contact every time</text>';
+  }else if(k==='rstringV'){
+    s=rTarget([[99,22],[102,40],[98,58],[101,76],[99,96]])+'<text class="f-txt" x="100" y="116" text-anchor="middle">Strung up and down</text>';
+  }else if(k==='rstringH'){
+    s=rTarget([[40,60],[66,58],[96,61],[128,59],[158,60]])+'<text class="f-txt" x="100" y="116" text-anchor="middle">Strung left and right</text>';
+  }else if(k==='rcant'){
+    s='<circle class="f-win" cx="100" cy="58" r="44"/><path class="f-aim" d="M100 8V108"/><g><animateTransform attributeName="transform" type="rotate" values="0 100 58;14 100 58;14 100 58;-10 100 58;0 100 58" keyTimes="0;.25;.5;.75;1" dur="3.2s" repeatCount="indefinite"/><path class="f-line" d="M100 20V96M62 58H138"/><circle class="f-dot" cx="100" cy="58" r="4"/></g><text class="f-txt" x="100" y="118" text-anchor="middle">Keep the crosshair upright</text>';
+  }else if(k==='rcoin'){
+    var one=function(dx,bad){
+      var inner=RIFLE+'<ellipse class="f-coin" cx="140" cy="43" rx="10" ry="3.5">'+(bad?'<animate attributeName="cy" values="43;43;43;90;90" keyTimes="0;.2;.3;.6;1" dur="2.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;1;0;0" keyTimes="0;.2;.3;.6;1" dur="2.6s" repeatCount="indefinite"/>':'')+'</ellipse>';
+      if(bad)inner='<g><animateTransform attributeName="transform" type="rotate" values="0 60 60;5 60 60;5 60 60;0 60 60;0 60 60" keyTimes="0;.2;.55;.7;1" dur="2.6s" repeatCount="indefinite"/>'+inner+'</g>';
+      return '<g transform="translate('+dx+' 24) scale(.46)">'+inner+'</g>';
+    };
+    s=one(4,false)+one(104,true)+'<text class="f-txt f-ok" x="50" y="106" text-anchor="middle">Steady</text><text class="f-txt" x="150" y="106" text-anchor="middle">Jerking</text>';
+  }else if(k==='rmount'){
+    s='<rect class="f-gun" x="30" y="84" width="140" height="12" rx="3"/><rect class="f-gun" x="52" y="40" width="96" height="36" rx="10"/><rect class="f-win" x="62" y="46" width="76" height="22" rx="6" style="stroke:var(--accent)"/><circle class="f-dot" cx="100" cy="57" r="3.5"/>';
+    [70,130].forEach(function(x){s+='<circle class="f-win" cx="'+x+'" cy="80" r="7"/><g><animateTransform attributeName="transform" type="rotate" values="0 '+x+' 80;90 '+x+' 80;90 '+x+' 80;0 '+x+' 80" keyTimes="0;.3;.7;1" dur="3s" repeatCount="indefinite"/><path class="f-line" d="M'+(x-5)+' 80H'+(x+5)+'"/></g>'});
+    s+='<text class="f-txt" x="100" y="116" text-anchor="middle">Tighten to spec, then recheck</text>';
+  }
+  return '<svg viewBox="0 0 200 120" role="img" aria-label="'+FIGCAP[k]+'">'+s+'</svg>';
+}
+var RFIGS={rdip:1,rrise:1,ryawL:1,ryawR:1,rball:1,rcheek:1,rnpoa:1,rbreath:1,rshoulder:1,rstringV:1,rstringH:1,rcant:1,rcoin:1,rmount:1};
+FIGCAP.rdip='Muzzle dips as the shot breaks';FIGCAP.rrise='Muzzle lifts as the shot breaks';FIGCAP.ryawL='Muzzle pulled left';FIGCAP.ryawR='Muzzle pushed right';FIGCAP.rball='Ball and dummy: a dummy round shows the flinch';
+FIGCAP.rcheek='Same cheek weld, same spot every shot';
+FIGCAP.rnpoa='Natural point of aim: relax and see where it settles';
+FIGCAP.rbreath='Breathing: shoot in the pause after you exhale';
+FIGCAP.rshoulder='Stock firm in the same spot of the shoulder';
+FIGCAP.rstringV='Vertical string: breathing, cant or cheek weld';
+FIGCAP.rstringH='Horizontal string: shadow, cant or point of aim';
+FIGCAP.rcant='Canted rifle: the crosshair tilts';
+FIGCAP.rcoin='Dry-fire coin drill on the rail';
+FIGCAP.rmount='Check the optic mount screws and torque';
+function figSvg(k){return RFIGS[k]?figSvgR(k):figSvgP(k)}
 
 function cleanSession(r){
   if(!r||typeof r!=='object')return null;
@@ -797,6 +963,10 @@ function buildDial(){
   }
   $('#pick-scatter').addEventListener('click',function(){S.pick={kind:'scatter'};renderFix()});
   $('#pick-centered').addEventListener('click',function(){S.pick={kind:'centered'};renderFix()});
+  function setGun(g){S.gun=g;try{localStorage.setItem('grouptracker.gun',g)}catch(e){}renderFix()}
+  try{if(localStorage.getItem('grouptracker.gun')==='rifle')S.gun='rifle'}catch(e){}
+  $('#gun-P').addEventListener('click',function(){setGun('pistol')});
+  $('#gun-R').addEventListener('click',function(){setGun('rifle')});
   $('#hand-R').addEventListener('click',function(){S.hand='R';persist();renderFix()});
   $('#hand-L').addEventListener('click',function(){S.hand='L';persist();renderFix()});
   dialBuilt=true;
@@ -809,6 +979,8 @@ function renderFix(){
   $('#pick-scatter').setAttribute('aria-pressed',!!(sel&&sel.kind==='scatter'));
   $('#pick-centered').setAttribute('aria-pressed',!!(sel&&sel.kind==='centered'));
   $('#hand-R').setAttribute('aria-pressed',S.hand==='R');
+  $('#gun-P').setAttribute('aria-pressed',S.gun!=='rifle');$('#gun-R').setAttribute('aria-pressed',S.gun==='rifle');
+  $('#fixtrust').hidden=S.gun==='rifle';$('#fixtrust-r').hidden=S.gun!=='rifle';
   $('#hand-L').setAttribute('aria-pressed',S.hand==='L');
   var box=$('#advice');box.textContent='';
   if(!sel){
@@ -816,13 +988,22 @@ function renderFix(){
     box.appendChild(el('p','hint','Or mark at least 3 shots on the Target tab and your group is read for you.'));
     return;
   }
-  var data,title;
+  var rifle=S.gun==='rifle',AD=rifle?RADV:ADV,data,title;
   if(sel.kind==='dir'){
     var key=S.hand==='L'?((12-sel.hour)%12||12):sel.hour;
-    data=ADV[key];title=ADV[sel.hour].pos+' · '+hourLabel(sel.hour);
-  }else{data=sel.kind==='scatter'?SCATTER:CENTERED;title=data.pos}
+    data=AD[key];title=AD[sel.hour].pos+' · '+hourLabel(sel.hour);
+  }else{data=sel.kind==='scatter'?(rifle?RSCATTER:SCATTER):(rifle?RCENTERED:CENTERED);title=data.pos}
   if(sel.auto){var t=el('span','tag','From your current target');box.appendChild(t)}
   var h2=el('h2',null,title);if(sel.auto)h2.style.marginTop='8px';box.appendChild(h2);
+  fixBody(box,sel,data);
+  if(rifle){
+    var ex=rifleExtras();
+    if(ex&&ex.tight){var h3=el('h2',null,RTIGHT.pos);h3.style.marginTop='22px';box.appendChild(h3);fixBody(box,{kind:'x'},RTIGHT)}
+    if(ex&&ex.shape){var d2=RSHAPE[ex.shape],h4=el('h2',null,d2.pos);h4.style.marginTop='22px';box.appendChild(h4);fixBody(box,{kind:'x'},d2)}
+  }
+  if(S.hand==='L'&&sel.kind==='dir')box.appendChild(el('p','hint','Advice is mirrored for left-handed shooters.')).style.marginTop='10px';
+}
+function fixBody(box,sel,data){
   box.appendChild(el('p','hint','Likely causes')).style.marginTop='10px';
   var cl=el('ul');data.causes.forEach(function(c){var li=el('li');li.appendChild(el('b',null,c[0]+'. '));li.appendChild(document.createTextNode(c[1]));cl.appendChild(li)});box.appendChild(cl);
   if(data.dispute)box.appendChild(el('p','hint','Heads up: published charts disagree about this one, so treat it as a starting point and test it.'));
@@ -835,9 +1016,8 @@ function renderFix(){
   }
   box.appendChild(el('p','hint','Try this')).style.marginTop='12px';
   var ul=el('ul');data.fixes.forEach(function(f){ul.appendChild(el('li',null,f))});box.appendChild(ul);
-  var dr=el('div','drill');dr.appendChild(el('b',null,'Drill. '));dr.appendChild(document.createTextNode(data.drill));box.appendChild(dr);
+  if(data.drill){var dr=el('div','drill');dr.appendChild(el('b',null,'Drill. '));dr.appendChild(document.createTextNode(data.drill));box.appendChild(dr)}
   if(data.vid){var va=el('a','btn vidlink','Search videos for this');va.href='https://www.youtube.com/results?search_query='+encodeURIComponent(data.vid);va.target='_blank';va.rel='noopener noreferrer';box.appendChild(va);box.appendChild(el('p','hint','Opens a video search in your browser (needs internet). I have not vetted any one video, so pick a coach you trust.')).style.marginTop='6px'}
-  if(S.hand==='L'&&sel.kind==='dir')box.appendChild(el('p','hint','Advice is mirrored for left-handed shooters.')).style.marginTop='10px';
 }
 
 /* ---------- history ---------- */
@@ -3009,7 +3189,8 @@ function wBind(svg){
 
 /* ---------- patch notes ---------- */
 var APPNOTES=[
-  ['v17','Today',['Range day counter: total rounds fired, mags used, time at the range and optional ammo cost. It tallies shots as you mark them, and + and − buttons cover misses and off-paper shots. Keeps today’s count and starts fresh tomorrow.','Log the day’s rounds to your gear log in one tap.','Wind compass: a see-through dial you can zoom, drag anywhere on the screen and fade. Set the wind speed and drag to set its direction, or use the phone compass and tap Aim here. It estimates drift and how far to hold.','Patch notes: this page, with a dot when there is something new.']],
+  ['v18','Today',['Fix it now has a Handgun and Rifle switch. The rifle side (AR-15 and similar) has its own causes, fixes, drills, animated diagrams and video-search links.','Rifle mode also reads your group shape: up-and-down stretch points to breathing or cheek weld, side-to-side to sight picture or canting, and a tight group off center points to zero, wind or a loose mount.','Rifle trust notes and sources added. It is less standardized than handgun advice, so treat it as a list of suspects.']],
+  ['v17','',['Range day counter: total rounds fired, mags used, time at the range and optional ammo cost. It tallies shots as you mark them, and + and − buttons cover misses and off-paper shots. Keeps today’s count and starts fresh tomorrow.','Log the day’s rounds to your gear log in one tap.','Wind compass: a see-through dial you can zoom, drag anywhere on the screen and fade. Set the wind speed and drag to set its direction, or use the phone compass and tap Aim here. It estimates drift and how far to hold.','Patch notes: this page, with a dot when there is something new.']],
   ['v16','',['Zero tab (experimental): turns your group into clicks for windage and elevation, and learns your optic’s real click size.','Zero mode keeps its own separate scan learning.','Shot timer now says Shooter ready, Standby, then plays a loud high range-style beep. It should sound even with the silent switch on.','Tabs fit small phones.']],
   ['v15','',['Fix it rewritten from four instructor sources, with likely causes, notes where charts disagree, and sources.','Animated diagrams for each fix.','Search-video links for each fix.']],
   ['v14','',['Ring score panel, shot timer, gear and ammo log, progress charts, game leaderboard, handicaps and turn clock.','Back up and restore everything in one file.']],
@@ -3069,7 +3250,7 @@ function fitStages(){
   applyStageZoom();
   var ls=$('#lvstage');if(ls)ls.style.width='min(100%,'+((vhUnit()-4)*L.aspect).toFixed(2)+'vh)';
 }
-var OFFREADY=false,APPV='v17';
+var OFFREADY=false,APPV='v18';
 function netStatus(){
   var sl=$('#subline');if(!sl)return;
   sl.textContent=(navigator.onLine===false?'Offline mode':'Online')+(OFFREADY?' · works offline':' · Holiday range')+' · ';
