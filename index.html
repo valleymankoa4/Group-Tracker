@@ -94,7 +94,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 
 /* stage */
 .stagewrap{overflow-x:auto; border-radius:var(--radius); border:1px solid var(--line); background:var(--surface2)}
-.stage{position:relative; width:100%; overflow:hidden; border-radius:20px; cursor:crosshair; touch-action:manipulation; user-select:none; -webkit-user-select:none}
+.stage{position:relative; width:100%; overflow:hidden; border-radius:20px; cursor:crosshair; touch-action:manipulation; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none}
 .stage>img,.stage>svg.paper{position:absolute; inset:0; width:100%; height:100%; display:block; -webkit-user-drag:none}
 .lines{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
 .shot,.gc,.cm{position:absolute; width:0; height:0; pointer-events:none}
@@ -340,6 +340,7 @@ datalist{display:none}
         <button class="btn" id="recrop">Crop</button>
         <button class="btn" id="zoom" aria-pressed="false">Zoom 1x</button>
       </div>
+      <p class="hint" id="aimhint" hidden>Tap near a hole and the mark snaps onto it. For tiny holes, press and hold: a magnifier appears above your finger, slide to line up the ring, then lift to place the shot.</p>
       <div class="row" id="scanrow" hidden>
         <button class="btn primary grow" id="scan">Scan for holes</button>
         <button class="btn grow" id="check" hidden>Double-check with Claude</button>
@@ -852,9 +853,11 @@ function renderTarget(){
   $('#empty').hidden=!photoWait;
   $('#stagewrap').hidden=photoWait;
   $('#tools').hidden=S.mode!=='photo'||photoWait;
+  $('#aimhint').hidden=S.mode!=='photo'||photoWait;
   $('#tool-shot').setAttribute('aria-pressed',S.tool==='shot');
   $('#tool-center').setAttribute('aria-pressed',S.tool==='center');
   var stage=$('#stage');
+  if(S.mode==='photo'&&S.img&&!(S._el&&S._elSrc===S.img))getImgEl(function(){});
   applyStageZoom();
   stage.style.margin='0 auto';
   stage.style.aspectRatio=String(aspectNow());
@@ -1167,8 +1170,8 @@ function sfx(n,k){
     case 'full':tone(880,0.55,'sine',0.11);tone(1320,0.65,'sine',0.055,0.02);break;
     case 'error':tone(130,0.24,'sawtooth',0.07);break;
     case 'lock':burst(0.03,0.18,0,2000);tone(300,0.07,'square',0.05);break;
-    case 'bull':burst(0.45,0.22,0,3000);tone(196,0.14,'sawtooth',0.08,0,90);[523,659,784,1047,1319].forEach(function(f,i){tone(f,0.16,'square',0.06,0.05+i*0.07)});tone(1568,0.55,'triangle',0.08,0.42);break;
-    case 'xring':sfx('bull');tone(2093,0.7,'sine',0.06,0.45);burst(0.7,0.18,0.4,5000);break;
+    case 'bull':burst(0.4,0.1,0,3000);tone(196,0.14,'sawtooth',0.04,0,90);[523,659,784,1047,1319].forEach(function(f,i){tone(f,0.16,'square',0.028,0.05+i*0.07)});tone(1568,0.5,'triangle',0.04,0.42);break;
+    case 'xring':sfx('bull');tone(2093,0.6,'sine',0.03,0.45);burst(0.6,0.08,0.4,5000);break;
     case 'turn':tone(523,0.1,'triangle',0.1);tone(784,0.1,'triangle',0.1,0.09);tone(1047,0.3,'triangle',0.1,0.18);burst(0.06,0.1,0,3000);break;
     case 'win':[523,659,784,1047,784,1047,1319].forEach(function(f,i){tone(f,0.2,'square',0.06,i*0.11);tone(f/2,0.2,'triangle',0.07,i*0.11)});tone(1568,0.8,'triangle',0.09,0.8);burst(0.5,0.12,0.8,4000);break;
     case 'sync':tone(220,1.3,'sawtooth',0.03,0,1500);burst(0.12,0.08,0,2500);break;
@@ -1369,7 +1372,7 @@ function detectBull(src,sw,sh){
 function bullLevel(p,bull){
   if(!bull)return 0;
   var nx=(p[0]-bull.cx)/bull.rx,ny=(p[1]-bull.cy)/bull.ry,d=nx*nx+ny*ny;
-  return d<=0.2?2:d<=1?1:0;
+  return d<=0.3?2:d<=1?1:0;
 }
 function currentBull(){
   if(S.mode==='drawn')return {cx:0.5,cy:0.5,rx:0.1,ry:0.096};
@@ -1432,7 +1435,7 @@ function bullFx(level,p){
 
 function markSound(p,n,bull){
   var lv=bullLevel(p,bull===undefined?currentBull():bull);
-  if(lv){sfx(lv===2?'xring':'bull');haptic([40,30,80]);bullFx(lv,p);return lv}
+  if(lv===2){sfx('xring');haptic([40,30,80]);bullFx(lv,p);return lv}
   sfx('mark',n);return 0;
 }
 
@@ -1536,6 +1539,108 @@ function detectHoles(im,P){
 }
 var P1={THR:20,ro:9,SAT:90,MINA:120,MAXA:3000,FILL:0.65,ASP:2.4,MIND:25,TMIN:7,TMAX:50};
 var P2={THR:14,ro:6,SAT:110,MINA:60,MAXA:2500,FILL:0.55,ASP:2.2,MIND:16,TMIN:7,TMAX:55};
+
+/* printed numerals (9, 8, 7...) are not holes: bright ink wrapped around the spot on a dark target */
+function numeralMask(im){
+  var W0=im.naturalWidth,H0=im.naturalHeight,sc=Math.min(1,500/W0),W=Math.round(W0*sc),H=Math.round(H0*sc);
+  var c=document.createElement('canvas');c.width=W;c.height=H;var cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(im,0,0,W,H);
+  var d=cx.getImageData(0,0,W,H).data,L=new Uint8Array(W*H),Y=new Float32Array(W*H),i,j,mx,mn;
+  for(i=0,j=0;i<W*H;i++,j+=4){mx=Math.max(d[j],d[j+1],d[j+2]);mn=Math.min(d[j],d[j+1],d[j+2]);L[i]=(mx>195&&(mx-mn)<70)?1:0;Y[i]=d[j]*0.299+d[j+1]*0.587+d[j+2]*0.114}
+  return {W:W,H:H,L:L,Y:Y};
+}
+function numeralLike(m,x,y){
+  var cxp=x*m.W,cyp=y*m.H,sec=[0,0,0,0,0,0,0,0],r,a,k,px,py;
+  var rs=[0.016,0.026,0.038];
+  for(k=0;k<rs.length;k++){r=rs[k]*m.W;for(a=0;a<24;a++){
+    px=Math.round(cxp+r*Math.cos(a*Math.PI/12));py=Math.round(cyp+r*Math.sin(a*Math.PI/12));
+    if(px<0||py<0||px>=m.W||py>=m.H){sec[(a/3)|0]+=0.5;continue}
+    if(m.L[py*m.W+px]){sec[(a/3)|0]++;}
+  }}
+  var n=0;for(k=0;k<8;k++)if(sec[k]>=2)n++;
+  return n>=6;
+}
+
+/* move a mark onto the torn paper: centroid of rough texture, ignoring printed white ink */
+function refineHole(m,x,y){
+  var W=m.W,H=m.H,cx=Math.round(x*W),cy=Math.round(y*H),R=Math.round(0.04*W),sx=0,sy=0,sw=0,xx,yy,i,k,v,mean,ink;
+  for(yy=Math.max(2,cy-R);yy<=Math.min(H-3,cy+R);yy++)for(xx=Math.max(2,cx-R);xx<=Math.min(W-3,cx+R);xx++){
+    if((xx-cx)*(xx-cx)+(yy-cy)*(yy-cy)>R*R)continue;
+    ink=0;for(k=-2;k<=2&&!ink;k++)for(i=-2;i<=2;i++)if(m.L[(yy+k)*W+xx+i]){ink=1;break}
+    if(ink)continue;
+    mean=0;for(k=-2;k<=2;k++)for(i=-2;i<=2;i++)mean+=m.Y[(yy+k)*W+xx+i];mean/=25;
+    v=0;for(k=-2;k<=2;k++)for(i=-2;i<=2;i++){var t=m.Y[(yy+k)*W+xx+i]-mean;v+=t*t}
+    v=Math.sqrt(v/25);if(v<6)continue;
+    sx+=xx*v;sy+=yy*v;sw+=v;
+  }
+  if(sw<30)return null;
+  return [(sx/sw+.5)/W,(sy/sw+.5)/H];
+}
+
+
+/* ---------- tap to snap + hold-to-aim magnifier ---------- */
+var lastTap={t:0,i:-1},snapCache={src:null,W:0,H:0,d:null},loupeOn=false,suppressUntil=0;
+function snapData(){
+  if(S.mode!=='photo'||!S.img||!S._el||S._elSrc!==S.img)return null;
+  if(snapCache.src===S.img&&snapCache.d)return snapCache;
+  var im=S._el,sc=Math.min(1,1400/im.naturalWidth),W=Math.max(40,Math.round(im.naturalWidth*sc)),H=Math.max(40,Math.round(im.naturalHeight*sc));
+  var c=document.createElement('canvas');c.width=W;c.height=H;var cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(im,0,0,W,H);
+  snapCache={src:S.img,W:W,H:H,d:cx.getImageData(0,0,W,H).data};return snapCache;
+}
+function snapPoint(x,y){
+  var sd=snapData();if(!sd)return null;
+  var W=sd.W,H=sd.H,d=sd.d,R=Math.max(8,Math.round(0.025*W)),ox=x*W,oy=y*H,cx=ox,cy=oy,it,k,a;
+  for(it=0;it<4;it++){
+    var rs=[[],[],[]],rr=R*1.9;
+    for(a=0;a<28;a++){
+      var px=Math.round(cx+rr*Math.cos(a*Math.PI/14)),py=Math.round(cy+rr*Math.sin(a*Math.PI/14));
+      if(px<0||py<0||px>=W||py>=H)continue;
+      var o=(py*W+px)*4;rs[0].push(d[o]);rs[1].push(d[o+1]);rs[2].push(d[o+2]);
+    }
+    if(rs[0].length<10)return null;
+    var bg=rs.map(function(v){v.sort(function(p,q){return p-q});return v[v.length>>1]});
+    var sx=0,sy=0,sw=0,yy,xx,x0=Math.max(1,Math.floor(cx-R)),x1=Math.min(W-2,Math.ceil(cx+R)),y0=Math.max(1,Math.floor(cy-R)),y1=Math.min(H-2,Math.ceil(cy+R));
+    for(yy=y0;yy<=y1;yy++)for(xx=x0;xx<=x1;xx++){
+      var dx=xx-cx,dy=yy-cy,r2=(dx*dx+dy*dy)/(R*R);if(r2>1)continue;
+      var i=(yy*W+xx)*4,r=d[i],g=d[i+1],b=d[i+2],mn=Math.min(r,g,b);
+      if(mn>=226)continue;
+      var dev=(Math.abs(r-bg[0])+Math.abs(g-bg[1])+Math.abs(b-bg[2]))/3;
+      if(dev<22)continue;
+      var w=dev*(1-r2);sx+=xx*w;sy+=yy*w;sw+=w;
+    }
+    if(sw<R*R*6)break;
+    cx=sx/sw;cy=sy/sw;
+    if(Math.hypot(cx-ox,cy-oy)>R*1.4){var f=R*1.4/Math.hypot(cx-ox,cy-oy);cx=ox+(cx-ox)*f;cy=oy+(cy-oy)*f}
+  }
+  return [clamp((cx+.5)/W),clamp((cy+.5)/H)];
+}
+function placeShotAt(x,y,doSnap){
+  if(S.example){S.shots=[];S.maybe=[];S.example=false}
+  if(S.tool==='center'&&S.mode==='photo'){S.center=[x,y];S.centerSet=true;S.tool='shot';sfx('lock');S.pick=null;renderTarget();return}
+  var q=doSnap?snapPoint(x,y):null,p=q||[x,y];
+  S.shots.push([p[0],p[1]]);rdAdd(1);lastTap={t:Date.now(),i:S.shots.length-1};S.sel=-1;S.pick=null;
+  markSound(p,S.shots.length);renderTarget();
+}
+function loupeEl(){
+  var l=document.getElementById('loupe');if(l)return l;
+  l=el('div');l.id='loupe';l.setAttribute('aria-hidden','true');
+  l.style.cssText='position:fixed;z-index:60;width:124px;height:124px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #000,0 6px 18px rgba(0,0,0,.5);overflow:hidden;pointer-events:none;display:none;background:#000';
+  var c=document.createElement('canvas');c.width=124;c.height=124;c.style.cssText='width:100%;height:100%;display:block';l.appendChild(c);
+  document.body.appendChild(l);return l;
+}
+function loupeDraw(cx,cy,x,y){
+  var l=loupeEl(),im=S._el,c=l.firstChild,g=c.getContext('2d');
+  if(!im)return;
+  var nw=im.naturalWidth,nh=im.naturalHeight,win=nw*0.09,sx=x*nw-win/2,sy=y*nh-win/2;
+  g.fillStyle='#000';g.fillRect(0,0,124,124);
+  try{g.drawImage(im,sx,sy,win,win,0,0,124,124)}catch(e){}
+  var sp=snapPoint(x,y),tx=62,ty=62;
+  if(sp){tx=62+(sp[0]-x)*nw/win*124;ty=62+(sp[1]-y)*nh/win*124}
+  g.lineWidth=1.5;g.strokeStyle='rgba(255,255,255,.85)';g.beginPath();g.moveTo(62,0);g.lineTo(62,52);g.moveTo(62,72);g.lineTo(62,124);g.moveTo(0,62);g.lineTo(52,62);g.moveTo(72,62);g.lineTo(124,62);g.stroke();
+  g.lineWidth=2.5;g.strokeStyle='#ffd23c';g.beginPath();g.arc(tx,ty,9,0,6.283);g.stroke();
+  var left=Math.max(6,Math.min(innerWidth-130,cx-62)),top=cy-168;if(top<6)top=cy+60;
+  l.style.left=left+'px';l.style.top=top+'px';l.style.display='block';
+}
+function loupeHide(){var l=document.getElementById('loupe');if(l)l.style.display='none'}
 function scanPhoto(){
   if(!S.img||scanBusy)return;
   scanBusy=true;$('#scan').disabled=true;$('#scan').textContent='Scanning\u2026';verifyMsg=null;sfx('scan');
@@ -1549,11 +1654,21 @@ function scanPhoto(){
         try{found=detectHoles(im,P1)}catch(e){found=[]}
         try{second=detectTexture(im)}catch(e){second=[]}
       }
+      var W0=im.naturalWidth,H0=im.naturalHeight,nm=null,skipped=0;
+      try{nm=numeralMask(im)}catch(e){nm=null}
+      if(nm){
+        found=found.filter(function(f){if(f.b)return true;if(numeralLike(nm,f.x,f.y)){skipped++;return false}return true});
+        second=second.filter(function(f){if(numeralLike(nm,f.x,f.y)){skipped++;return false}return true});
+        found.forEach(function(f){if(f.b)return;var r=refineHole(nm,f.x,f.y);if(r){f.x=r[0];f.y=r[1]}});
+      }
       found.sort(function(a,b){return a.y-b.y||a.x-b.x});
-      var W0=im.naturalWidth,H0=im.naturalHeight;
-      var maybe=second.filter(function(c){
-        return !found.some(function(f){return Math.hypot((f.x-c.x)*W0,(f.y-c.y)*H0)<0.06*W0});
-      }).map(function(c){return [c.x,c.y]});
+      var maybe=[];
+      second.forEach(function(c){
+        var near=function(q){return Math.hypot((q.x-c.x)*W0,(q.y-c.y)*H0)<0.055*W0};
+        if(c.x<0.03||c.x>0.97||c.y<0.03||c.y>0.97)return;
+        if(found.some(near)||maybe.some(function(m){return near({x:m[0],y:m[1]})}))return;
+        maybe.push([c.x,c.y]);
+      });
       scanBusy=false;
       if(!found.length&&!maybe.length){sfx('error');toast('No holes found. Tap them yourself, or retake the photo.');renderTarget();return}
       var prevN=S.example?0:roundsOf(S.shots);
@@ -1561,9 +1676,9 @@ function scanPhoto(){
       if(spl&&spl.isSplatter&&spl.shots.length)B.spl++;else B.std++;bSave();haptic(25);S.example=false;S.pick=null;S.sel=-1;S.tool='shot';
       sfx('found');
       var bl=currentBull(),bh=0,bn=0;
-      S.shots.forEach(function(q){var l=bullLevel(q,bl);if(l){bn++;if(l>bh)bh=l}});
-      if(bh)setTimeout(function(){sfx(bh===2?'xring':'bull')},500);
-      var msg=(spl&&spl.isSplatter&&spl.shots.length?'Splatter target. ':'')+found.length+' hole'+(found.length===1?'':'s')+' found.'+(bn?' '+bn+' in the bull\u2019s-eye.':'');
+      S.shots.forEach(function(q){if(bullLevel(q,bl)===2){bn++;bh=2}});
+      if(bh)setTimeout(function(){sfx('xring')},500);
+      var msg=(spl&&spl.isSplatter&&spl.shots.length?'Splatter target. ':'')+found.length+' hole'+(found.length===1?'':'s')+' found.'+(bn?' '+bn+' in the X ring.':'');
       if(maybe.length)msg+=' Second scan: '+maybe.length+' possible. Tap each dashed ring to add it.';
       toast(msg);
       renderTarget();
@@ -3189,7 +3304,9 @@ function wBind(svg){
 
 /* ---------- patch notes ---------- */
 var APPNOTES=[
-  ['v18','Today',['Fix it now has a Handgun and Rifle switch. The rifle side (AR-15 and similar) has its own causes, fixes, drills, animated diagrams and video-search links.','Rifle mode also reads your group shape: up-and-down stretch points to breathing or cheek weld, side-to-side to sight picture or canting, and a tight group off center points to zero, wind or a loose mount.','Rifle trust notes and sources added. It is less standardized than handgun advice, so treat it as a list of suspects.']],
+  ['v20','Today',['New: tap-to-snap. When you tap near a hole on a photo, the mark moves onto the center of the hole.','New: press and hold on the photo to get a magnifier above your finger. Slide to line up the ring, lift to place the shot. Built for tiny holes on wide photos where the auto scan struggles.']],
+  ['v19','',['Scanner no longer marks the printed numbers (9, 8, 7) as holes, and fewer duplicate question marks sit on holes already found. Question marks are also skipped right at the photo edge.','Bull’s-eye effect and sound now fire only for a hit inside the inner X ring, and the sound is quieter.','Scanner marks were checked against a real photo: all 7 found holes land on the holes.']],
+  ['v18','',['Fix it now has a Handgun and Rifle switch. The rifle side (AR-15 and similar) has its own causes, fixes, drills, animated diagrams and video-search links.','Rifle mode also reads your group shape: up-and-down stretch points to breathing or cheek weld, side-to-side to sight picture or canting, and a tight group off center points to zero, wind or a loose mount.','Rifle trust notes and sources added. It is less standardized than handgun advice, so treat it as a list of suspects.']],
   ['v17','',['Range day counter: total rounds fired, mags used, time at the range and optional ammo cost. It tallies shots as you mark them, and + and − buttons cover misses and off-paper shots. Keeps today’s count and starts fresh tomorrow.','Log the day’s rounds to your gear log in one tap.','Wind compass: a see-through dial you can zoom, drag anywhere on the screen and fade. Set the wind speed and drag to set its direction, or use the phone compass and tap Aim here. It estimates drift and how far to hold.','Patch notes: this page, with a dot when there is something new.']],
   ['v16','',['Zero tab (experimental): turns your group into clicks for windage and elevation, and learns your optic’s real click size.','Zero mode keeps its own separate scan learning.','Shot timer now says Shooter ready, Standby, then plays a loud high range-style beep. It should sound even with the silent switch on.','Tabs fit small phones.']],
   ['v15','',['Fix it rewritten from four instructor sources, with likely causes, notes where charts disagree, and sources.','Animated diagrams for each fix.','Search-video links for each fix.']],
@@ -3250,7 +3367,7 @@ function fitStages(){
   applyStageZoom();
   var ls=$('#lvstage');if(ls)ls.style.width='min(100%,'+((vhUnit()-4)*L.aspect).toFixed(2)+'vh)';
 }
-var OFFREADY=false,APPV='v18';
+var OFFREADY=false,APPV='v20';
 function netStatus(){
   var sl=$('#subline');if(!sl)return;
   sl.textContent=(navigator.onLine===false?'Offline mode':'Online')+(OFFREADY?' · works offline':' · Holiday range')+' · ';
@@ -3289,8 +3406,9 @@ function init(){
   $('#tool-center').addEventListener('click',function(){S.tool='center';renderTarget()});
   $('#recrop').addEventListener('click',recrop);
   $('#zoom').addEventListener('click',function(){S.zoom=S.zoom>=4?1:Math.floor(S.zoom)+1;renderTarget();if(S.zoom>1)centerWrap()});
-  var lastTap={t:0,i:-1},selTimer=null,pendRm=null;
+  var selTimer=null,pendRm=null;
   $('#stage').addEventListener('click',function(e){
+    if(Date.now()<suppressUntil)return;
     if(S.mode==='photo'&&!S.img)return;
     var r=this.getBoundingClientRect();
     var x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
@@ -3335,10 +3453,32 @@ function init(){
       clearTimeout(selTimer);selTimer=setTimeout(function(){S.sel=-1;renderTarget()},1500);
       toast('Double-tap removes it. Triple-tap = hit the same hole again.');renderTarget();return;
     }
-    S.shots.push([x,y]);rdAdd(1);lastTap={t:now,i:S.shots.length-1};S.sel=-1;S.pick=null;
-    markSound([x,y],S.shots.length);
-    renderTarget();
+    placeShotAt(x,y,true);
   });
+  (function(){
+    var st=$('#stage'),timer=null,sx0=0,sy0=0,pid=null,pos=null;
+    function norm(cx,cy){var r=st.getBoundingClientRect();return [clamp((cx-r.left)/r.width),clamp((cy-r.top)/r.height)]}
+    function cancel(){clearTimeout(timer);timer=null}
+    st.addEventListener('pointerdown',function(e){
+      if(S.mode!=='photo'||!S.img||S.tool!=='shot'&&S.tool!=='center'||(e.pointerType==='mouse'&&e.button!==0))return;
+      if(!snapData())return;
+      if(e.isPrimary===false){cancel();pid=null;return}
+      sx0=e.clientX;sy0=e.clientY;pid=e.pointerId;cancel();
+      timer=setTimeout(function(){timer=null;loupeOn=true;pos=norm(sx0,sy0);haptic(15);loupeDraw(sx0,sy0,pos[0],pos[1])},260);
+    });
+    st.addEventListener('pointermove',function(e){
+      if(e.pointerId!==pid)return;
+      if(timer&&Math.hypot(e.clientX-sx0,e.clientY-sy0)>9){cancel();return}
+      if(loupeOn){pos=norm(e.clientX,e.clientY);loupeDraw(e.clientX,e.clientY,pos[0],pos[1])}
+    });
+    function up(e){
+      if(e.pointerId!==pid)return;cancel();pid=null;
+      if(loupeOn){loupeOn=false;loupeHide();suppressUntil=Date.now()+600;if(e.type==='pointerup'&&pos)placeShotAt(pos[0],pos[1],true);pos=null}
+    }
+    st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
+    st.addEventListener('touchmove',function(e){if(loupeOn&&e.cancelable)e.preventDefault()},{passive:false});
+    st.addEventListener('contextmenu',function(e){e.preventDefault()});
+  })();
   (function(){
     var w=$('#stagewrap'),p0=null;
     function dist(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}
